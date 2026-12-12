@@ -12,6 +12,7 @@ class MasterEditorMenu extends MusicBeatState
 {
 	var options:Array<String> = [
 		'Chart Editor',
+		'Camera Editor',
 		'Character Editor',
 		'Stage Editor',
 		'Week Editor',
@@ -146,6 +147,9 @@ class MasterEditorMenu extends MusicBeatState
 			{
 				case 'Chart Editor':
 					LoadingState.loadAndSwitchState(new ChartingState(), false);
+
+				case 'Camera Editor':
+					LoadingState.loadAndSwitchState(new CameraEditorState(), false);
 
 				case 'Character Editor':
 					LoadingState.loadAndSwitchState(

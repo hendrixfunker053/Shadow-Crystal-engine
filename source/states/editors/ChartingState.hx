@@ -527,10 +527,15 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			"Ctrl + V - Paste Copied Notes",
 			"Ctrl + A - Select all in current Section",
 			"Ctrl + S - Quicksave",
+			"",
+			"Ctrl + P - Command Palette",
+			"Ctrl + F / M / G / I - Flip / Mirror / Align / Invert Selection",
+			"Right Click (no drag) - Context Menu (hold on mobile)",
 		].join('\n');
 		fullTipText.screenCenter();
 		add(fullTipText);
 		super.create();
+		extras = new ChartingExtras(this);
 		#if mobile
 		add(new mobile.EditorPad(['ESCAPE ENTER SPACE BACKSPACE DELETE HOME END', 'Q W E R Y LBRACKET RBRACKET J', 'A S D F Z X C V', 'SHIFT CONTROL ALT LEFT RIGHT']));
 		#end
@@ -674,6 +679,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	var backupLimit:Int = 10;
 
 	var lastBeatHit:Int = 0;
+	var extras:ChartingExtras; // V-Slice extras (command palette, context menu, minimap...)
 	override function update(elapsed:Float)
 	{
 		if(!fileDialog.completed)
@@ -681,6 +687,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			lastFocus = PsychUIInputText.focusOn;
 			return;
 		}
+
+		if(extras != null) extras.update(elapsed);
 
 		for (num => key in keysArray)
 			_keysPressedBuffer[num] = FlxG.keys.checkStatus(key, JUST_PRESSED);
@@ -927,7 +935,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					else loadSection(0);
 					Conductor.songPosition = FlxG.sound.music.time = vocals.time = opponentVocals.time = timeToGoBack;
 				}
-				else if(FlxG.keys.pressed.W != FlxG.keys.pressed.S || FlxG.mouse.wheel != 0)
+				else if(FlxG.keys.pressed.W != FlxG.keys.pressed.S || (FlxG.mouse.wheel != 0 && !FlxG.keys.pressed.CONTROL))
 				{
 					if(FlxG.sound.music.playing)
 						setSongPlaying(false);
@@ -1118,9 +1126,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						curQuant = quantizations[Std.int(Math.min(quantizations.indexOf(curQuant) + 1, quantizations.length - 1))];
 					forceDataUpdate = true;
 				}
-				else if(FlxG.keys.justPressed.Z != FlxG.keys.justPressed.X) //Decrease/Increase Zoom
+				else if(FlxG.keys.justPressed.Z != FlxG.keys.justPressed.X || (extras != null && extras.zoomDir != 0)) //Decrease/Increase Zoom
 				{
-					if(FlxG.keys.justPressed.Z)
+					if(FlxG.keys.justPressed.Z || (extras != null && extras.zoomDir < 0))
 						curZoom = zoomList[Std.int(Math.max(zoomList.indexOf(curZoom) - 1, 0))];
 					else
 						curZoom = zoomList[Std.int(Math.min(zoomList.indexOf(curZoom) + 1, zoomList.length - 1))];
