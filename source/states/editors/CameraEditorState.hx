@@ -17,6 +17,8 @@ import backend.StageData;
 
 import objects.Character;
 import backend.BaseStage;
+import states.stages.*;
+import states.stages.objects.*;
 
 import states.editors.content.Prompt;
 import states.editors.content.FileDialogHandler;
@@ -144,8 +146,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	public var gf:Character;
 
 	// ---- API que esperan los stages del juego base (BaseStage usa FlxG.state como "game")
-	public var stages:Array<BaseStage> = [];
-	public var variables:Map<String, Dynamic> = new Map<String, Dynamic>();
+	// (stages y variables ya vienen de MusicBeatState)
 	public var camGame:FlxCamera;
 	public var camHUD:FlxCamera;
 	public var camOther:FlxCamera;
