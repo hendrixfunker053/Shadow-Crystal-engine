@@ -39,8 +39,13 @@ class ChartingExtras
 	static inline var MINI_W:Int = 26;
 	#end
 
+	/** false = el chart editor conserva su aspecto original (sin playbar, minimapa, numeros de compas ni boton/pestana extra). */
+	static inline var VISUAL_EXTRAS:Bool = false;
+
 	var s:ChartingState;
 	var commands:Array<PaletteCommand> = [];
+	var previewPlayer:ChartingCharPreview;
+	var previewOpponent:ChartingCharPreview;
 
 	// menu contextual
 	var menuGroup:FlxSpriteGroup;
@@ -94,13 +99,60 @@ class ChartingExtras
 	{
 		s = state;
 		buildCommands();
-		createMinimap();
-		createMeasureLabels();
 		createMenuGroup();
-		createCommandsButton();
-		addToolsTab();
-		createPlaybar();
 		createTailHandle();
+
+		if(VISUAL_EXTRAS)
+		{
+			createMinimap();
+			createMeasureLabels();
+			createCommandsButton();
+			addToolsTab();
+			createPlaybar();
+		}
+
+		// ventanas de preview de personaje (como V-Slice)
+		var wx:Float = 10 + mobile.WideScreen.offset;
+		previewOpponent = new ChartingCharPreview(s, false, wx, 90);
+		previewPlayer = new ChartingCharPreview(s, true, wx, 380);
+		addPreviewToggles();
+		cmd('Toggle Player Preview', 'Show / hide the player character preview window.', '', previewPlayer.toggle);
+		cmd('Toggle Opponent Preview', 'Show / hide the opponent character preview window.', '', previewOpponent.toggle);
+	}
+
+	/** Anade los dos interruptores de ventana al final de la pestana View (sin cambiar lo que ya tenia). */
+	function addPreviewToggles()
+	{
+		var tab = s.upperBox.getTab('View');
+		var group:FlxSpriteGroup = tab.menu;
+		var btnX:Float = tab.x - s.upperBox.x;
+		var btnWid:Int = Std.int(tab.width);
+		var y:Float = 1;
+		for (m in group.members)
+			if(m != null) y = Math.max(y, m.y + m.height + 1);
+		y += 6;
+
+		var pBtn:PsychUIButton = null;
+		pBtn = new PsychUIButton(btnX, y, '  Player Preview: OFF', function()
+		{
+			previewPlayer.toggle();
+			pBtn.text.text = previewPlayer.shown ? '  Player Preview: ON' : '  Player Preview: OFF';
+			s.upperBox.isMinimized = true;
+			s.upperBox.bg.visible = false;
+		}, btnWid);
+		pBtn.text.alignment = LEFT;
+		group.add(pBtn);
+
+		var oBtn:PsychUIButton = null;
+		oBtn = new PsychUIButton(btnX, y + 21, '  Opponent Preview: OFF', function()
+		{
+			previewOpponent.toggle();
+			oBtn.text.text = previewOpponent.shown ? '  Opponent Preview: ON' : '  Opponent Preview: OFF';
+			s.upperBox.isMinimized = true;
+			s.upperBox.bg.visible = false;
+		}, btnWid);
+		oBtn.text.alignment = LEFT;
+		group.add(oBtn);
 	}
 
 	// ============================================================ COMMANDS
@@ -577,7 +629,9 @@ class ChartingExtras
 		if(!s.mainBox.isMinimized && FlxG.mouse.overlaps(s.mainBox.bg, s.camUI)) return true;
 		if(!s.infoBox.isMinimized && FlxG.mouse.overlaps(s.infoBox.bg, s.camUI)) return true;
 		if(!s.upperBox.isMinimized && FlxG.mouse.overlaps(s.upperBox.bg, s.camUI)) return true;
-		if(FlxG.mouse.overlaps(miniBg, s.camUI)) return true;
+		if(miniBg != null && FlxG.mouse.overlaps(miniBg, s.camUI)) return true;
+		if(previewPlayer != null && previewPlayer.overlapsMouse()) return true;
+		if(previewOpponent != null && previewOpponent.overlapsMouse()) return true;
 		return false;
 	}
 
@@ -876,7 +930,7 @@ class ChartingExtras
 			if(menuOpen || s.isMovingNotes || FlxG.keys.pressed.CONTROL) tailNote = null;
 		}
 
-		tailHandle.visible = (tailNote != null);
+		tailHandle.visible = (VISUAL_EXTRAS && tailNote != null);
 		if(tailNote == null)
 		{
 			tailDragging = false;
@@ -927,7 +981,11 @@ class ChartingExtras
 			changeQuantBy(FlxG.mouse.wheel > 0 ? 1 : -1);
 
 		updateTail(elapsed);
-		updatePlaybar();
+		if(barBg != null) updatePlaybar();
+
+		previewPlayer.update(elapsed);
+		previewOpponent.update(elapsed);
+		if(previewPlayer.overlapsMouse() || previewOpponent.overlapsMouse()) s.ignoreClickForThisFrame = true;
 
 		// ---- atajos
 		if(!typing && FlxG.keys.pressed.CONTROL && !s.isMovingNotes)
@@ -972,30 +1030,33 @@ class ChartingExtras
 
 		}
 
-		// ---- minimapa
-		miniTimer += elapsed;
-		if(s.notes.length + s.events.length != miniLastCount || miniTimer > 2)
+		if(miniBg != null)
 		{
-			miniTimer = 0;
-			redrawMinimap();
-		}
-
-		var len:Float = (FlxG.sound.music != null) ? FlxG.sound.music.length : 1;
-		miniHead.y = miniBg.y + FlxMath.bound(Conductor.songPosition / Math.max(len, 1), 0, 1) * miniH;
-
-		if(FlxG.mouse.justPressed && FlxG.mouse.overlaps(miniBg, s.camUI) && !menuOpen) miniDragging = true;
-		if(miniDragging)
-		{
-			s.ignoreClickForThisFrame = true;
-			if(FlxG.mouse.pressed)
+			// ---- minimapa
+			miniTimer += elapsed;
+			if(s.notes.length + s.events.length != miniLastCount || miniTimer > 2)
 			{
-				var p:Float = FlxMath.bound((FlxG.mouse.screenY - miniBg.y) / miniH, 0, 1);
-				seek(p * len);
+				miniTimer = 0;
+				redrawMinimap();
 			}
-			else miniDragging = false;
-		}
 
-		updateMeasureLabels();
+			var len:Float = (FlxG.sound.music != null) ? FlxG.sound.music.length : 1;
+			miniHead.y = miniBg.y + FlxMath.bound(Conductor.songPosition / Math.max(len, 1), 0, 1) * miniH;
+
+			if(FlxG.mouse.justPressed && FlxG.mouse.overlaps(miniBg, s.camUI) && !menuOpen) miniDragging = true;
+			if(miniDragging)
+			{
+				s.ignoreClickForThisFrame = true;
+				if(FlxG.mouse.pressed)
+				{
+					var p:Float = FlxMath.bound((FlxG.mouse.screenY - miniBg.y) / miniH, 0, 1);
+					seek(p * len);
+				}
+				else miniDragging = false;
+			}
+
+			updateMeasureLabels();
+		}
 	}
 
 	public function destroy()

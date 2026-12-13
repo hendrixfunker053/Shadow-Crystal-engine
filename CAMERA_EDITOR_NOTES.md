@@ -50,3 +50,18 @@ AVISO: no se pudo compilar en el entorno donde se escribio. Si Haxe da errores, 
   charts (arriba) -> Chart Editor | camera editor options (derecha) -> panel Song/Layers/Event | back (abajo) -> salir | cam events (izquierda) -> sub-rueda: focus / zoom / bop / back. Centro: Auto (genera Focus desde las secciones).
 - Iconos nuevos en assets/shared/images/quick-panel/icons/: camera-editor-charts, camera-editor-camera, camera-editor-options, camera-editor-back
   (si ya tienes engranajes/back en el quick-panel, cambia las constantes ICON_* al inicio de CameraEditorState.hx).
+
+## v7 (menus, estilo, tactil)
+- Menus File/Edit/View: botones de 290px y alto tactil (34 en movil), sin textos montados; el area de la caja cubre todo el menu.
+- Fuente FunkinOptions (la del quick-panel) en todo el editor (excepto los campos de texto de Psych-UI).
+- Nueva pestana "Style": alto de filas (compacto/normal/grande), color por tipo de evento, color y mute por capa
+  (las capas silenciadas NO se exportan al Lua), nombres de capa/grid on-off, fondo: Default / Checker (cuadros en movimiento) / Image (importada).
+  View > "Style / Background..." abre la pestana.
+- Tactil: doble toque en una fila vacia = crea un evento del tipo de esa capa; pulsacion larga sobre un evento = multiseleccion;
+  toque corto con dos dedos = deshacer.
+
+## v8 (chart editor: visual original + funciones V-Slice)
+- Se apagaron los extras visuales del chart editor (VISUAL_EXTRAS=false en ChartingExtras.hx): sin playbar, minimapa, numeros de compas, boton Commands ni pestana Tools.
+- Se mantienen las FUNCIONES: paleta de comandos (Ctrl+P), menu contextual, flip/mirror/align/invert, Ctrl+rueda = snap, arrastrar la cola de un sustain.
+- Nuevo (V-Slice): ventanas movibles "Player Preview" / "Opponent Preview" (View > ... o paleta de comandos) que muestran al personaje de la cancion
+  cantando las notas de su lado (con sustains) y haciendo idle en el beat.

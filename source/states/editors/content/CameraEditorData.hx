@@ -26,8 +26,18 @@ class CamEventType
 		}
 	}
 
+	/** Colores personalizados por tipo de evento (los edita el panel Style del Camera Editor). */
+	public static var overrides:Map<String, FlxColor> = new Map<String, FlxColor>();
+
+	public static function setColor(type:String, color:FlxColor)
+		overrides.set(type, color);
+
+	public static function resetColors()
+		overrides.clear();
+
 	public static function color(type:String):FlxColor
 	{
+		if(overrides.exists(type)) return overrides.get(type);
 		return switch(type)
 		{
 			case 'FocusCamera': 0xFF3D8BFF;
@@ -197,15 +207,20 @@ class CameraEditorLua
 	/**
 	 * @param stepMsAt funcion que devuelve cuantos ms dura un step en el momento indicado (para soportar cambios de BPM)
 	 */
-	public static function build(events:Array<CamEvent>, layers:Array<String>, songName:String, stepMsAt:Float->Float):String
+	public static function build(events:Array<CamEvent>, layers:Array<String>, songName:String, stepMsAt:Float->Float, ?layerColors:Array<String>, ?layerMuted:Array<Bool>):String
 	{
 		var sorted:Array<CamEvent> = events.copy();
 		sorted.sort(CamEvent.sortByTime);
+		var muted:Array<Bool> = (layerMuted != null) ? layerMuted : [];
+		// los eventos de capas silenciadas se guardan en el JSON del editor pero NO se exportan al juego
+		var active:Array<CamEvent> = [for (e in sorted) if(!(e.layer >= 0 && e.layer < muted.length && muted[e.layer])) e];
 
 		var data:Dynamic = {
 			version: 1,
 			song: songName,
 			layers: layers,
+			layerColors: (layerColors != null) ? layerColors : [],
+			layerMuted: muted,
 			events: [for (e in sorted) e.toObject()]
 		};
 		var json:String = Json.stringify(data, null, '  ');
@@ -221,7 +236,7 @@ class CameraEditorLua
 		b.add(DATA_OPEN + '\n' + json + '\n' + DATA_CLOSE + '\n\n');
 
 		b.add('local CAM_EVENTS = {\n');
-		for (ev in sorted)
+		for (ev in active)
 		{
 			var stepMs:Float = stepMsAt(ev.time);
 			var sec:Float = ev.durationMs(stepMs) / 1000;
@@ -244,7 +259,7 @@ class CameraEditorLua
 	}
 
 	/** Lee el bloque de datos de un .lua generado por el editor. Devuelve null si no tiene. */
-	public static function parse(content:String):{events:Array<CamEvent>, layers:Array<String>}
+	public static function parse(content:String):{events:Array<CamEvent>, layers:Array<String>, layerColors:Array<String>, layerMuted:Array<Bool>}
 	{
 		var start:Int = content.indexOf(DATA_OPEN);
 		if(start < 0) return null;
@@ -269,7 +284,13 @@ class CameraEditorLua
 			var layers:Array<String> = [];
 			var rawLayers:Array<Dynamic> = data.layers;
 			if(rawLayers != null) for (l in rawLayers) layers.push(Std.string(l));
-			return {events: events, layers: layers};
+			var colors:Array<String> = [];
+			var rawColors:Array<Dynamic> = data.layerColors;
+			if(rawColors != null) for (c in rawColors) colors.push(Std.string(c));
+			var muted:Array<Bool> = [];
+			var rawMuted:Array<Dynamic> = data.layerMuted;
+			if(rawMuted != null) for (m in rawMuted) muted.push(m == true);
+			return {events: events, layers: layers, layerColors: colors, layerMuted: muted};
 		}
 		catch(e:Dynamic)
 		{
