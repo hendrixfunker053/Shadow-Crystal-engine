@@ -37,7 +37,7 @@ A Personal Message
 
 I know some people may dislike the use of AI in this project, and that's fine.
 
-I'm not trying to revolutionize FNF modding or create the next big engine. I'm just making something I enjoy, with the help of AI.
+I'm just making something I enjoy, with the help of AI.
 
 ---
 
