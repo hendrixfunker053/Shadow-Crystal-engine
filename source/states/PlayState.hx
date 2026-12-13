@@ -24,6 +24,7 @@ import cutscenes.DialogueBoxPsych;
 import states.StoryMenuState;
 import states.FreeplayState;
 import states.editors.ChartingState;
+import states.editors.CameraEditorState;
 import states.editors.CharacterEditorState;
 
 import substates.PauseSubState;
