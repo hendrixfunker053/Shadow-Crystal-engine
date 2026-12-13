@@ -1,7 +1,5 @@
 Friday Night Funkin': Shadow Crystal Engine
 
-"Shadow Crystal Engine" (docs/img/ShadowCrystalLogo.png)
-
 Shadow Crystal Engine is a personal and experimental Friday Night Funkin' engine based on Psych Engine 1.0.4.
 
 My goal with this project is to experiment with engine development, create custom gameplay systems, improve mobile compatibility and explore new possibilities for mod customization.
