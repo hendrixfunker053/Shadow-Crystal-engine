@@ -3,7 +3,6 @@ package states.editors.content;
 import flixel.FlxBasic;
 import flixel.util.FlxDestroyUtil;
 
-import flixel.input.touch.FlxTouch;
 import openfl.display.BitmapData;
 import flash.geom.Rectangle;
 
@@ -79,12 +78,6 @@ class ChartingExtras
 	var tailHandle:FlxSprite;
 	var tailNote:MetaNote = null;
 	var tailDragging:Bool = false;
-	var pinchActive:Bool = false;
-	var pinchDist:Float = 0;
-	var pinchMidY:Float = 0;
-	var pinchAccum:Float = 1;
-	var pressTime:Float = 0;
-	var pressUndoCount:Int = 0;
 	public var zoomDir:Int = 0; // lo lee ChartingState (-1 = Z, 1 = X)
 	var pendingZoom:Int = 0;
 
@@ -374,7 +367,14 @@ class ChartingExtras
 	// ============================================================ UI CREATION
 	function createCommandsButton()
 	{
-		var btn:PsychUIButton = new PsychUIButton(FlxG.width / 2 - 70, 4, 'Commands (Ctrl+P)', openPalette, 140, UI_H);
+		#if mobile
+		var bx:Float = mobile.WideScreen.offset + 40 + 796;
+		var by:Float = 2;
+		#else
+		var bx:Float = FlxG.width / 2 - 70;
+		var by:Float = 4;
+		#end
+		var btn:PsychUIButton = new PsychUIButton(bx, by, 'Commands (Ctrl+P)', openPalette, 140, UI_H);
 		btn.cameras = [s.camUI];
 		s.add(btn);
 	}
@@ -760,14 +760,20 @@ class ChartingExtras
 	function createPlaybar()
 	{
 		var h:Int = UI_H + 8;
-		var y:Float = FlxG.height - h + 4;
-		var x:Float = 50;
+		var ox:Float = mobile.WideScreen.offset;
+		#if mobile
+		var by:Float = 0; // arriba: abajo estan los botones del EditorPad
+		#else
+		var by:Float = FlxG.height - h;
+		#end
+		var y:Float = by + 4;
+		var x:Float = ox + 50;
 
-		barBg = new FlxSprite(40, FlxG.height - h).makeGraphic(1, 1, 0xFF000000);
+		barBg = new FlxSprite(ox + 40, by).makeGraphic(1, 1, 0xFF000000);
 		barBg.scale.set(790, h);
 		barBg.updateHitbox();
-		barBg.x = 40;
-		barBg.y = FlxG.height - h;
+		barBg.x = ox + 40;
+		barBg.y = by;
 		barBg.alpha = 0.65;
 		barBg.scrollFactor.set();
 		barBg.cameras = [s.camUI];
@@ -909,56 +915,6 @@ class ChartingExtras
 		}
 	}
 
-	// ============================================================ GESTOS TACTILES
-	function handleGestures():Bool
-	{
-		var pressed:Array<FlxTouch> = [];
-		for (t in FlxG.touches.list)
-			if(t != null && t.pressed) pressed.push(t);
-
-		if(FlxG.mouse.justPressed) { pressTime = 0; pressUndoCount = s.undoActions.length; }
-		else pressTime += FlxG.elapsed;
-
-		if(pressed.length < 2)
-		{
-			pinchActive = false;
-			return false;
-		}
-
-		var a:FlxTouch = pressed[0];
-		var b:FlxTouch = pressed[1];
-		var dx:Float = a.screenX - b.screenX;
-		var dy:Float = a.screenY - b.screenY;
-		var dist:Float = Math.sqrt(dx * dx + dy * dy);
-		var midY:Float = (a.screenY + b.screenY) / 2;
-
-		s.ignoreClickForThisFrame = true;
-		if(!pinchActive)
-		{
-			pinchActive = true;
-			pinchDist = dist;
-			pinchMidY = midY;
-			pinchAccum = 1;
-			// si el primer dedo acaba de colocar una nota sin querer, se deshace
-			if(pressTime < 0.4 && s.undoActions.length > pressUndoCount) s.undo();
-			return true;
-		}
-
-		// dos dedos arriba/abajo = desplazar la cancion
-		var sec:Int = sectionOf(Conductor.songPosition);
-		var msPerPx:Float = s.cachedSectionCrochets[sec] / (ChartingState.GRID_SIZE * 4 * s.curZoom);
-		if(Math.abs(midY - pinchMidY) > 0.5) seek(Conductor.songPosition - (midY - pinchMidY) * msPerPx);
-
-		// pellizco = zoom del grid
-		if(dist > 20 && pinchDist > 20) pinchAccum *= dist / pinchDist;
-		if(pinchAccum > 1.3) { pendingZoom = 1; pinchAccum = 1; }
-		else if(pinchAccum < 0.77) { pendingZoom = -1; pinchAccum = 1; }
-
-		pinchDist = dist;
-		pinchMidY = midY;
-		return true;
-	}
-
 	// ============================================================ UPDATE
 	public function update(elapsed:Float)
 	{
@@ -970,7 +926,6 @@ class ChartingExtras
 		if(!typing && FlxG.keys.pressed.CONTROL && FlxG.mouse.wheel != 0 && !mouseOverUI())
 			changeQuantBy(FlxG.mouse.wheel > 0 ? 1 : -1);
 
-		if(handleGestures()) { updatePlaybar(); return; }
 		updateTail(elapsed);
 		updatePlaybar();
 
@@ -1015,24 +970,6 @@ class ChartingExtras
 				openContextMenu(FlxG.mouse.screenX, FlxG.mouse.screenY);
 			}
 
-			#if mobile
-			// mantener pulsado sobre un espacio de la cuadricula abre el menu (no hay clic derecho en movil)
-			if(FlxG.mouse.justPressed) { holdTime = 0; holdStart.set(FlxG.mouse.screenX, FlxG.mouse.screenY); }
-			else if(FlxG.mouse.pressed && !s.isMovingNotes && !mouseOverUI())
-			{
-				if(Math.abs(FlxG.mouse.screenX - holdStart.x) < 8 && Math.abs(FlxG.mouse.screenY - holdStart.y) < 8)
-				{
-					holdTime += elapsed;
-					if(holdTime > 0.7)
-					{
-						holdTime = -999;
-						selectNoteUnderMouse();
-						openContextMenu(FlxG.mouse.screenX, FlxG.mouse.screenY);
-					}
-				}
-				else holdTime = -999;
-			}
-			#end
 		}
 
 		// ---- minimapa

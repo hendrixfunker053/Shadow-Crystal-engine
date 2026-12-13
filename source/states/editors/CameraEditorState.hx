@@ -5,6 +5,7 @@ import flixel.util.FlxSave;
 import flixel.util.FlxDestroyUtil;
 import flixel.group.FlxGroup;
 import flixel.input.touch.FlxTouch;
+import flixel.util.FlxSpriteUtil;
 import flixel.FlxObject;
 
 import flash.media.Sound;
@@ -17,6 +18,7 @@ import backend.StageData;
 
 import objects.Character;
 import backend.BaseStage;
+import objects.quickpanel.QuickPanelButton;
 import states.stages.*;
 import states.stages.objects.*;
 
@@ -31,6 +33,7 @@ enum abstract CameraEditorTheme(String)
 	var DEFAULT = 'default';
 	var VSLICE = 'vslice';
 	var CUSTOM = 'custom';
+	var FREEPLAY = 'freeplay';
 }
 
 typedef CamPalette =
@@ -43,6 +46,25 @@ typedef CamPalette =
 	var ruler:FlxColor;
 	var tick:FlxColor;
 	var text:FlxColor;
+	var accent:FlxColor; // cabezal, burbujas y botones principales
+	var btn:FlxColor; // botones secundarios
+}
+
+typedef TapBtn =
+{
+	var bg:FlxSprite;
+	var txt:FlxText;
+	var x:Float;
+	var y:Float;
+	var w:Float;
+	var h:Float;
+	var circle:Bool;
+	var cb:Void->Void;
+	var accent:Bool;
+	var tint:Int; // 0 = color del tema
+	var visible:Bool;
+	var hit:Float->Float->Bool; // zona de toque personalizada (sectores de la rueda); null = rectangulo / circulo
+	var page:Int; // pagina de la rueda a la que pertenece (-1 = todas)
 }
 
 typedef CamBlock =
@@ -70,24 +92,26 @@ typedef CamNote =
 class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.PsychUIEvent
 {
 	// ---------------------------------------------------------------- layout
-	static inline var STAGE_W:Int = 900;
-	static inline var STAGE_H:Int = 430;
-	static inline var TOOLBAR_Y:Int = 436;
-	static inline var RULER_Y:Int = 468;
-	static inline var RULER_H:Int = 22;
-	static inline var ROWS_Y:Int = 490;
-	#if mobile
-	static inline var ROW_H:Int = 40;
-	static inline var VISIBLE_ROWS:Int = 5;
-	static inline var EDGE_GRAB:Int = 22;
-	static inline var BTN_H:Int = 28;
-	#else
-	static inline var ROW_H:Int = 30;
-	static inline var VISIBLE_ROWS:Int = 7;
-	static inline var EDGE_GRAB:Int = 8;
-	static inline var BTN_H:Int = 22;
-	#end
-	static inline var LABEL_W:Int = 120;
+	// El layout se calcula en computeLayout() segun el tamano de pantalla (soporta wide).
+	// Iconos de la rueda (assets/.../images/quick-panel/icons/). Cambia estos nombres si prefieres usar otros iconos del quick-panel.
+	static inline var ICON_CHARTS:String = 'camera-editor-charts';
+	static inline var ICON_CAMERA:String = 'camera-editor-camera';
+	static inline var ICON_OPTIONS:String = 'camera-editor-options';
+	static inline var ICON_BACK:String = 'camera-editor-back';
+
+	var LEFT_W:Int = 64; // barra izquierda
+	var PANEL_W:Int = 372; // panel derecho (rueda de herramientas / propiedades)
+	var STAGE_H:Int = 400;
+	var TOOLBAR_Y:Int = 404; // borde superior del panel de la linea de tiempo
+	var RULER_Y:Int = 428;
+	var RULER_H:Int = 18;
+	var ROWS_Y:Int = 450;
+	var ROW_H:Int = 40;
+	var VISIBLE_ROWS:Int = 6;
+	var LABEL_W:Int = 64;
+	var EDGE_GRAB:Int = 14;
+	var stageX:Int = 72;
+	var playheadX:Float = 400; // el cabezal esta fijo: lo que se mueve es la linea de tiempo
 	static inline var MAX_TICKS:Int = 900;
 
 	static inline var DRAG_NONE:Int = 0;
@@ -101,7 +125,33 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	public static var quantizations:Array<Int> = [4, 8, 12, 16, 20, 24, 32, 48, 64, 96, 192];
 
 	// ---------------------------------------------------------------- state
+	/** Ancho de la vista del stage: todo lo que sobra a la derecha es para el panel (se adapta a pantallas wide). */
+	var stageW:Int = 900;
 	var returnToChart:Bool = false;
+
+	function computeLayout()
+	{
+		var W:Int = FlxG.width;
+		var H:Int = FlxG.height;
+		LEFT_W = 64;
+		PANEL_W = 372;
+		STAGE_H = Std.int(H * 0.56);
+		TOOLBAR_Y = STAGE_H + 4;
+		RULER_Y = TOOLBAR_Y + 24;
+		RULER_H = 18;
+		ROWS_Y = RULER_Y + RULER_H + 4;
+		ROW_H = 40;
+		VISIBLE_ROWS = Std.int(Math.max(2, Math.floor((H - 8 - ROWS_Y) / ROW_H)));
+		LABEL_W = 64;
+		#if mobile
+		EDGE_GRAB = 24;
+		#else
+		EDGE_GRAB = 12;
+		#end
+		stageX = LEFT_W + 8;
+		stageW = Std.int(Math.max(480, W - stageX - PANEL_W - 8));
+		playheadX = LABEL_W + (W - 12 - LABEL_W) * 0.35;
+	}
 	public function new(?returnToChart:Bool = false)
 	{
 		this.returnToChart = returnToChart;
@@ -226,11 +276,27 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	// tactil
 	var multiSelect:Bool = false;
-	var multiButton:PsychUIButton;
+	var multiButton:TapBtn;
 	var pinchActive:Bool = false;
 	var pinchDist:Float = 0;
 	var pinchMidX:Float = 0;
 	var pinchMidY:Float = 0;
+	var tapButtons:Array<TapBtn> = [];
+	var pressedTap:TapBtn = null;
+	var panelForced:Bool = false;
+	var leftBarBg:FlxSprite;
+	var wheelBg:FlxSprite;
+	var wheelTaps:Array<TapBtn> = [];
+	var wheelLines:FlxSprite;
+	var wheelPage:Int = 0; // 0 = menu principal, 1 = eventos de camara
+	var chipTaps:Array<TapBtn> = [];
+	var closeBoxBtn:TapBtn;
+	var fitButton:TapBtn;
+	var curBubble:FlxSprite;
+	var curBubbleTxt:FlxText;
+	var totalBubble:FlxSprite;
+	var totalBubbleTxt:FlxText;
+	var rightPanning:Bool = false;
 	var tlPanStartScroll:Float = 0;
 	var tlPanMoved:Bool = false;
 	var tlPanStartTime:Float = 0;
@@ -265,9 +331,9 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	var outputTxt:FlxText;
 	var outputAlpha:Float = 0;
 	var timeText:FlxText;
-	var playButton:PsychUIButton;
-	var snapButton:PsychUIButton;
-	var viewButton:PsychUIButton;
+	var playButton:TapBtn;
+	var snapButton:TapBtn;
+	var viewButton:TapBtn;
 
 	var mainBox:PsychUIBox;
 	var upperBox:PsychUIBox;
@@ -319,8 +385,11 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		opponentVocals.autoDestroy = false;
 		opponentVocals.looped = true;
 
+		computeLayout();
+		mainBoxPosition.set(FlxG.width - 366, 4);
+
 		initPsychCamera();
-		camStage = new FlxCamera(0, 0, STAGE_W, STAGE_H);
+		camStage = new FlxCamera(stageX, 0, stageW, STAGE_H);
 		FlxG.cameras.add(camStage, false);
 		camUI = new FlxCamera();
 		camUI.bgColor.alpha = 0;
@@ -333,6 +402,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		if(saveData.data.customBgColor == null) saveData.data.customBgColor = '303030';
 		if(saveData.data.customRowColors == null || saveData.data.customRowColors.length < 2)
 			saveData.data.customRowColors = ['2B2B2B', '353535'];
+		if(saveData.data.customAccentColor == null) saveData.data.customAccentColor = '00D8FF';
 		if(saveData.data.cameraView != null) cameraViewMode = saveData.data.cameraView;
 		if(saveData.data.passepartout != null) showPassepartout = saveData.data.passepartout;
 		if(saveData.data.showGrid != null) showGrid = saveData.data.showGrid;
@@ -365,23 +435,23 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		// --- ui base
 		buildTimelineUI();
 		buildStageOverlay();
-		buildToolbar();
+		buildVideoUI();
 
-		infoText = new FlxText(8, 6, STAGE_W - 16, '', 14);
+		infoText = new FlxText(stageX + 8, 34, stageW - 16, '', 14);
 		infoText.setFormat(null, 14, FlxColor.WHITE, LEFT, OUTLINE_FAST, FlxColor.BLACK);
 		infoText.borderSize = 1.5;
 		infoText.scrollFactor.set();
 		infoText.cameras = [camUI];
 		add(infoText);
 
-		mainBox = new PsychUIBox(mainBoxPosition.x, mainBoxPosition.y, 360, 420, ['Event', 'Layers', 'Song']);
+		mainBox = new PsychUIBox(mainBoxPosition.x, mainBoxPosition.y, 360, Std.int(Math.max(320, STAGE_H - 76)), ['Event', 'Layers', 'Song']);
 		mainBox.scrollFactor.set();
 		mainBox.cameras = [camUI];
 		add(mainBox);
-		if(saveData.data.mainBoxPosition != null && saveData.data.mainBoxPosition.length > 1)
-			mainBox.setPosition(saveData.data.mainBoxPosition[0], saveData.data.mainBoxPosition[1]);
+		mainBox.canMove = false;
+		mainBox.visible = mainBox.active = false;
 
-		upperBox = new PsychUIBox(10, 10, 330, 300, ['File', 'Edit', 'View']);
+		upperBox = new PsychUIBox(stageX + 4, 8, 330, 300, ['File', 'Edit', 'View']);
 		upperBox.scrollFactor.set();
 		upperBox.isMinimized = true;
 		upperBox.minimizeOnFocusLost = true;
@@ -390,7 +460,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		upperBox.bg.visible = false;
 		add(upperBox);
 
-		outputTxt = new FlxText(25, FlxG.height - 22, FlxG.width - 50, '', 16);
+		outputTxt = new FlxText(stageX + 8, STAGE_H - 26, stageW - 16, '', 16);
 		outputTxt.borderSize = 2;
 		outputTxt.borderStyle = OUTLINE_FAST;
 		outputTxt.scrollFactor.set();
@@ -405,7 +475,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		addEditTab();
 		addViewTab();
 
-		changeTheme(saveData.data.theme != null ? saveData.data.theme : DEFAULT, false);
+		changeTheme(saveData.data.theme != null ? saveData.data.theme : FREEPLAY, false);
 
 		loadMusic();
 		loadFromSongFolder(false);
@@ -421,9 +491,6 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		super.create();
 
-		#if mobile
-		add(new mobile.EditorPad(['ESCAPE ENTER SPACE BACKSPACE DELETE HOME END', 'Q W E R Y', 'A S D F Z X C V', 'SHIFT CONTROL ALT LEFT RIGHT UP DOWN']));
-		#end
 	}
 
 	// =================================================================== SONG / STAGE
@@ -901,7 +968,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 			opponentVocals.pause();
 			for (k in holdUntil.keys()) holdUntil.set(k, 0.0);
 		}
-		if(playButton != null) playButton.text.text = doPlay ? 'Pause' : 'Play';
+		if(playButton != null) playButton.txt.text = doPlay ? 'II' : '>';
 	}
 
 	function seekTo(time:Float)
@@ -925,29 +992,34 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	{
 		switch(t)
 		{
+			case FREEPLAY:
+				return {bg: 0xFF14102B, stage: 0xFF0A0817, panel: 0xFF1B1536, rowA: 0xFF211A40, rowB: 0xFF282050, ruler: 0xFF120E26, tick: 0xFF8F86C9, text: 0xFFFFFFFF, accent: 0xFF00D8FF, btn: 0xFF2C2354};
 			case LIGHT:
-				return {bg: 0xFFA0A0A0, stage: 0xFFBDBDBD, panel: 0xFFC8C8C8, rowA: 0xFFDFDFDF, rowB: 0xFFBFBFBF, ruler: 0xFF9A9A9A, tick: 0xFF404040, text: 0xFF101010};
+				return {bg: 0xFFA0A0A0, stage: 0xFFBDBDBD, panel: 0xFFC8C8C8, rowA: 0xFFDFDFDF, rowB: 0xFFBFBFBF, ruler: 0xFF9A9A9A, tick: 0xFF404040, text: 0xFF101010, accent: 0xFF2F6BFF, btn: 0xFFB0B0B0};
 			case DARK:
-				return {bg: 0xFF222222, stage: 0xFF1B1B1B, panel: 0xFF141414, rowA: 0xFF1F1F1F, rowB: 0xFF2A2A2A, ruler: 0xFF0E0E0E, tick: 0xFF777777, text: 0xFFFFFFFF};
+				return {bg: 0xFF181818, stage: 0xFF000000, panel: 0xFF0E0E0E, rowA: 0xFF161616, rowB: 0xFF1E1E1E, ruler: 0xFF0A0A0A, tick: 0xFF777777, text: 0xFFFFFFFF, accent: 0xFFFF4040, btn: 0xFF2A2A2A};
 			case VSLICE:
-				return {bg: 0xFF673AB7, stage: 0xFF4A2D8C, panel: 0xFF2A1A4D, rowA: 0xFF3B2A66, rowB: 0xFF462F7A, ruler: 0xFF24153F, tick: 0xFFB9A3E8, text: 0xFFFFFFFF};
+				return {bg: 0xFF673AB7, stage: 0xFF4A2D8C, panel: 0xFF2A1A4D, rowA: 0xFF3B2A66, rowB: 0xFF462F7A, ruler: 0xFF24153F, tick: 0xFFB9A3E8, text: 0xFFFFFFFF, accent: 0xFFFFD863, btn: 0xFF54379A};
 			case CUSTOM:
 				var base:FlxColor = CoolUtil.colorFromString(saveData.data.customBgColor);
 				var rowA:FlxColor = CoolUtil.colorFromString(saveData.data.customRowColors[0]);
 				var rowB:FlxColor = CoolUtil.colorFromString(saveData.data.customRowColors[1]);
+				var acc:FlxColor = CoolUtil.colorFromString(saveData.data.customAccentColor);
 				var lum:Float = (0.299 * rowA.red + 0.587 * rowA.green + 0.114 * rowA.blue) / 255;
 				return {
 					bg: base,
-					stage: FlxColor.interpolate(base, FlxColor.BLACK, 0.25),
+					stage: FlxColor.interpolate(base, FlxColor.BLACK, 0.4),
 					panel: FlxColor.interpolate(rowA, FlxColor.BLACK, 0.2),
 					rowA: rowA,
 					rowB: rowB,
 					ruler: FlxColor.interpolate(rowA, FlxColor.BLACK, 0.4),
 					tick: lum > 0.5 ? 0xFF303030 : 0xFFBBBBBB,
-					text: lum > 0.5 ? 0xFF101010 : 0xFFFFFFFF
+					text: lum > 0.5 ? 0xFF101010 : 0xFFFFFFFF,
+					accent: acc,
+					btn: FlxColor.interpolate(rowA, lum > 0.5 ? FlxColor.BLACK : FlxColor.WHITE, 0.14)
 				};
 			default:
-				return {bg: 0xFF303030, stage: 0xFF3A3A3A, panel: 0xFF202020, rowA: 0xFF2B2B2B, rowB: 0xFF353535, ruler: 0xFF181818, tick: 0xFF8A8A8A, text: 0xFFFFFFFF};
+				return {bg: 0xFF303030, stage: 0xFF1A1A1A, panel: 0xFF202020, rowA: 0xFF2B2B2B, rowB: 0xFF353535, ruler: 0xFF181818, tick: 0xFF8A8A8A, text: 0xFFFFFFFF, accent: 0xFFFF4A4A, btn: 0xFF3A3A3A};
 		}
 	}
 
@@ -958,13 +1030,18 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		if(doSave) saveData.flush();
 
 		palette = getPalette(theme);
-		bg.color = palette.bg;
+		bg.color = FlxColor.interpolate(palette.bg, FlxColor.BLACK, 0.35);
 		camStage.bgColor = palette.stage;
 		stageBgRect.color = palette.stage;
 		tlBg.color = palette.panel;
 		rulerBg.color = palette.ruler;
+		if(leftBarBg != null) leftBarBg.color = palette.panel;
+		playhead.color = palette.accent;
+		if(curBubble != null) curBubble.color = palette.accent;
+		if(curBubbleTxt != null) curBubbleTxt.color = FlxColor.WHITE;
 		for (txt in themedTexts) txt.color = palette.text;
 		for (spr in tickSprites) spr.color = palette.tick;
+		for (b in tapButtons) paintTap(b);
 		timelineDirty = true;
 	}
 
@@ -1002,15 +1079,17 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	function buildTimelineUI()
 	{
-		tlBg = makeRect(0, TOOLBAR_Y, FlxG.width, FlxG.height - TOOLBAR_Y, FlxColor.WHITE, 0.92);
+		var tw:Int = FlxG.width - 12 - LABEL_W;
+
+		tlBg = makeRect(6, TOOLBAR_Y, FlxG.width - 12, FlxG.height - TOOLBAR_Y - 6, FlxColor.WHITE, 1);
 		add(tlBg);
 
-		rulerBg = makeRect(LABEL_W, RULER_Y, FlxG.width - LABEL_W, RULER_H, FlxColor.WHITE, 1);
+		rulerBg = makeRect(LABEL_W, RULER_Y, tw, RULER_H, FlxColor.WHITE, 1);
 		add(rulerBg);
 
 		for (i in 0...VISIBLE_ROWS)
 		{
-			var row:FlxSprite = makeRect(0, ROWS_Y + i * ROW_H, FlxG.width, ROW_H, FlxColor.WHITE, 0.9);
+			var row:FlxSprite = makeRect(LABEL_W, ROWS_Y + i * ROW_H, tw, ROW_H - 2, FlxColor.WHITE, 1);
 			rowBgs.push(row);
 			add(row);
 		}
@@ -1033,7 +1112,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		for (i in 0...80)
 		{
-			var txt:FlxText = makeText(0, RULER_Y + 1, 40, '', 10);
+			var txt:FlxText = makeText(0, RULER_Y + 2, 40, '', 10);
 			txt.visible = false;
 			tickTexts.push(txt);
 			add(txt);
@@ -1041,19 +1120,38 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		for (i in 0...VISIBLE_ROWS)
 		{
-			var lbl:FlxText = makeText(6, ROWS_Y + i * ROW_H + 7, LABEL_W - 10, '', 12);
+			var lbl:FlxText = makeText(LABEL_W + 6, ROWS_Y + i * ROW_H + 3, 120, '', 11);
+			lbl.alpha = 0.75;
 			rowLabels.push(lbl);
 			add(lbl);
 		}
 
-		playhead = makeRect(0, RULER_Y, 2, ROWS_Y - RULER_Y + VISIBLE_ROWS * ROW_H, 0xFFFF3B3B, 1);
-		#if mobile
-		playheadTop = makeRect(0, RULER_Y, 26, 18, 0xFFFF3B3B, 1);
-		#else
-		playheadTop = makeRect(0, RULER_Y, 10, 8, 0xFFFF3B3B, 1);
-		#end
+		// cabezal fijo + burbujas de tiempo (rojo/acento = tiempo actual, blanco = duracion total)
+		playhead = makeRect(playheadX - 1, TOOLBAR_Y + 20, 2, FlxG.height - TOOLBAR_Y - 26, 0xFFFF3B3B, 1);
 		add(playhead);
-		add(playheadTop);
+
+		curBubble = makePill(120, 22);
+		curBubble.setPosition(playheadX - 60, TOOLBAR_Y + 2);
+		add(curBubble);
+		curBubbleTxt = new FlxText(curBubble.x, curBubble.y + 3, 120, '00:00.000', 14);
+		curBubbleTxt.alignment = CENTER;
+		curBubbleTxt.setFormat(null, 14, FlxColor.WHITE, CENTER);
+		curBubbleTxt.bold = true;
+		curBubbleTxt.scrollFactor.set();
+		curBubbleTxt.cameras = [camUI];
+		add(curBubbleTxt);
+
+		totalBubble = makePill(120, 22);
+		totalBubble.setPosition(FlxG.width - 12 - 120, TOOLBAR_Y + 2);
+		totalBubble.color = FlxColor.WHITE;
+		add(totalBubble);
+		totalBubbleTxt = new FlxText(totalBubble.x, totalBubble.y + 3, 120, '', 14);
+		totalBubbleTxt.setFormat(null, 14, FlxColor.BLACK, CENTER);
+		totalBubbleTxt.bold = true;
+		totalBubbleTxt.scrollFactor.set();
+		totalBubbleTxt.cameras = [camUI];
+		add(totalBubbleTxt);
+		playheadTop = curBubble;
 	}
 
 	function buildStageOverlay()
@@ -1084,100 +1182,318 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		add(markerDot);
 	}
 
-	function buildToolbar()
+	// =================================================================== BOTONES TACTILES PROPIOS
+	function paintTap(b:TapBtn)
 	{
-		var y:Int = TOOLBAR_Y + 3;
-		var x:Float = 8;
+		if(palette == null) return;
+		b.bg.color = (b.tint != 0) ? FlxColor.fromInt(b.tint) : (b.accent ? palette.accent : palette.btn);
+		b.txt.color = (b.accent || b.tint != 0) ? FlxColor.WHITE : palette.text;
+	}
 
-		playButton = new PsychUIButton(x, y, 'Play', togglePlayback, 56, BTN_H);
-		playButton.cameras = [camUI];
-		add(playButton);
-		x += 60;
+	function setTapVisible(b:TapBtn, v:Bool)
+	{
+		b.visible = v;
+		b.bg.visible = v;
+		b.txt.visible = v;
+	}
 
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Start', function() seekTo(0), 48, BTN_H);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 52;
+	function makeTap(x:Float, y:Float, w:Float, h:Float, label:String, cb:Void->Void, ?circle:Bool = false, ?accent:Bool = false, ?size:Int = 13, ?tint:Int = 0):TapBtn
+	{
+		var bgSpr:FlxSprite;
+		if(circle)
+		{
+			bgSpr = new FlxSprite(x, y).makeGraphic(Std.int(w), Std.int(h), FlxColor.TRANSPARENT, true);
+			FlxSpriteUtil.drawCircle(bgSpr, -1, -1, w / 2, FlxColor.WHITE);
+			bgSpr.scrollFactor.set();
+			bgSpr.cameras = [camUI];
+		}
+		else bgSpr = makeRect(x, y, w, h, FlxColor.WHITE, 1);
+		add(bgSpr);
 
-		timeText = makeText(x, y + 3, 250, '', 14);
-		add(timeText);
-		x += 255;
+		var t:FlxText = new FlxText(x, y + (h - size - 4) / 2, w, label, size);
+		t.alignment = CENTER;
+		t.scrollFactor.set();
+		t.cameras = [camUI];
+		add(t);
 
-		snapButton = new PsychUIButton(x, y, 'Snap', function()
+		var btn:TapBtn = {bg: bgSpr, txt: t, x: x, y: y, w: w, h: h, circle: circle, cb: cb, accent: accent, tint: tint, visible: true, hit: null, page: -1};
+		tapButtons.push(btn);
+		paintTap(btn);
+		return btn;
+	}
+
+	function tapHit(b:TapBtn, mx:Float, my:Float):Bool
+	{
+		if(!b.visible) return false;
+		if(b.hit != null) return b.hit(mx, my);
+		if(b.circle)
+		{
+			var dx:Float = mx - (b.x + b.w / 2);
+			var dy:Float = my - (b.y + b.h / 2);
+			return dx * dx + dy * dy <= (b.w / 2) * (b.w / 2);
+		}
+		return mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
+	}
+
+	/** Devuelve true mientras un boton propio tiene el toque (para que no se mueva la linea de tiempo / el stage). */
+	function updateTaps(mx:Float, my:Float, overUI:Bool):Bool
+	{
+		if(FlxG.mouse.justPressed && !overUI)
+		{
+			pressedTap = null;
+			var i:Int = tapButtons.length - 1;
+			while(i >= 0)
+			{
+				if(tapHit(tapButtons[i], mx, my)) { pressedTap = tapButtons[i]; break; }
+				i--;
+			}
+			if(pressedTap != null) pressedTap.bg.alpha = 0.6;
+		}
+
+		if(pressedTap == null) return false;
+
+		if(FlxG.mouse.justReleased || !FlxG.mouse.pressed)
+		{
+			var b:TapBtn = pressedTap;
+			pressedTap = null;
+			b.bg.alpha = 1;
+			if(tapHit(b, mx, my)) b.cb();
+		}
+		return true;
+	}
+
+	function showPanel(tab:String)
+	{
+		panelForced = true;
+		mainBox.selectedName = tab;
+	}
+
+	function closePanel()
+	{
+		panelForced = false;
+		selected = [];
+		onSelectionChanged();
+	}
+
+	function updatePanels()
+	{
+		var showBox:Bool = (selected.length > 0 || panelForced);
+		mainBox.visible = mainBox.active = showBox;
+		if(wheelBg != null) wheelBg.visible = !showBox;
+		if(wheelLines != null) wheelLines.visible = !showBox;
+		for (b in wheelTaps) setTapVisible(b, !showBox && (b.page < 0 || b.page == wheelPage));
+		setTapVisible(closeBoxBtn, showBox);
+		for (b in chipTaps) setTapVisible(b, selected.length > 0 || multiSelect);
+	}
+
+	function jumpEvent(dir:Int)
+	{
+		var sorted:Array<CamEvent> = events.copy();
+		sorted.sort(CamEvent.sortByTime);
+		var t:Float = Conductor.songPosition;
+		var target:Float = (dir > 0) ? songLength - 1 : 0;
+		if(dir > 0)
+		{
+			for (e in sorted) if(e.time > t + 1) { target = e.time; break; }
+		}
+		else
+		{
+			var i:Int = sorted.length - 1;
+			while(i >= 0) { if(sorted[i].time < t - 1) { target = sorted[i].time; break; } i--; }
+		}
+		if(playing) setPlaying(false);
+		seekTo(target);
+	}
+
+	function askOpenChart()
+	{
+		if(unsaved) openSubState(new Prompt('There\'s unsaved progress,\nare you sure you want to leave?', openChartEditor));
+		else openChartEditor();
+	}
+
+	function openMenu()
+	{
+		upperBox.isMinimized = false;
+		upperBox.bg.visible = true;
+	}
+
+	function makePill(w:Int, h:Int):FlxSprite
+	{
+		var spr:FlxSprite = new FlxSprite().makeGraphic(w, h, FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawRoundRect(spr, 0, 0, w, h, h, h, FlxColor.WHITE);
+		spr.scrollFactor.set();
+		spr.cameras = [camUI];
+		return spr;
+	}
+
+	/** UI estilo editor de video: barra izquierda, rueda de herramientas a la derecha, acciones de la seleccion y tira de controles del timeline. */
+	function buildVideoUI()
+	{
+		var W:Int = FlxG.width;
+
+		// ---- barra izquierda
+		leftBarBg = makeRect(0, 0, LEFT_W, STAGE_H, FlxColor.WHITE, 1);
+		add(leftBarBg);
+		var labels:Array<String> = ['<', 'Undo', 'Redo', 'Fit', 'Menu'];
+		var funcs:Array<Void->Void> = [tryExit, undo, redo, function() setCameraView(!cameraViewMode), openMenu];
+		var stepY:Float = (STAGE_H - 24 - 44) / (labels.length - 1);
+		for (i in 0...labels.length)
+		{
+			var b:TapBtn = makeTap(6, 12 + i * stepY, LEFT_W - 12, 44, labels[i], funcs[i], false, false, (i == 0) ? 22 : 13);
+			if(i == 3) viewButton = b;
+		}
+
+		// ---- rueda de herramientas (derecha): circulo negro con cruz blanca y 4 sectores con icono
+		var pcx:Float = W - PANEL_W / 2 - 2;
+		var area:Float = STAGE_H - 80;
+		var pcy:Float = 4 + area / 2;
+		var R:Float = Math.min(PANEL_W * 0.42, area * 0.48);
+		var cr:Float = R * 0.27; // radio del boton central
+
+		wheelBg = new FlxSprite(pcx - R, pcy - R).makeGraphic(Std.int(R * 2), Std.int(R * 2), FlxColor.TRANSPARENT, true);
+		FlxSpriteUtil.drawCircle(wheelBg, -1, -1, R, FlxColor.WHITE);
+		wheelBg.color = FlxColor.BLACK;
+		wheelBg.scrollFactor.set();
+		wheelBg.cameras = [camUI];
+		add(wheelBg);
+
+		wheelLines = new FlxSprite(pcx - R, pcy - R).makeGraphic(Std.int(R * 2), Std.int(R * 2), FlxColor.TRANSPARENT, true);
+		var ri:Float = cr * 1.2;
+		var ro:Float = R * 0.97;
+		var c45:Float = Math.cos(Math.PI / 4);
+		for (sx in [-1, 1])
+		{
+			for (sy in [-1, 1])
+			{
+				FlxSpriteUtil.drawLine(wheelLines, R + sx * c45 * ri, R + sy * c45 * ri, R + sx * c45 * ro, R + sy * c45 * ro, {thickness: 5, color: FlxColor.WHITE});
+			}
+		}
+		wheelLines.scrollFactor.set();
+		wheelLines.cameras = [camUI];
+		add(wheelLines);
+
+		function sector(page:Int, idx:Int, label:String, icon:String, color:Int, cb:Void->Void)
+		{
+			var ang:Float = [-90, 0, 90, 180][idx] * Math.PI / 180;
+			var mid:Float = R * 0.63;
+			var ix:Float = pcx + Math.cos(ang) * mid;
+			var iy:Float = pcy + Math.sin(ang) * mid;
+			var isz:Int = Std.int(R * 0.42);
+
+			var iconSpr:FlxSprite;
+			if(icon != null)
+			{
+				iconSpr = new FlxSprite().loadGraphic(Paths.image('quick-panel/icons/' + icon));
+				iconSpr.antialiasing = true;
+				iconSpr.setGraphicSize(isz, isz);
+				iconSpr.updateHitbox();
+			}
+			else
+			{
+				iconSpr = new FlxSprite().makeGraphic(isz, isz, FlxColor.TRANSPARENT, true);
+				FlxSpriteUtil.drawCircle(iconSpr, -1, -1, isz * 0.42, FlxColor.fromInt(color));
+			}
+			iconSpr.scrollFactor.set();
+			iconSpr.cameras = [camUI];
+			iconSpr.setPosition(ix - iconSpr.width / 2, iy - iconSpr.height / 2 - 9);
+			add(iconSpr);
+
+			var lw:Float = (idx == 1 || idx == 3) ? R * 0.78 : R * 0.9;
+			var t:FlxText = new FlxText(ix - lw / 2, iconSpr.y + iconSpr.height + 2, lw, label, 15);
+			t.setFormat(QuickPanelButton.panelFont(), 15, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+			t.borderSize = 1;
+			t.scrollFactor.set();
+			t.cameras = [camUI];
+			add(t);
+
+			var hitF:Float->Float->Bool = function(mx:Float, my:Float):Bool
+			{
+				var dx:Float = mx - pcx;
+				var dy:Float = my - pcy;
+				var d2:Float = dx * dx + dy * dy;
+				if(d2 > R * R || d2 < cr * cr * 1.2) return false;
+				var a:Float = Math.atan2(dy, dx) * 180 / Math.PI; // 0 = derecha, 90 = abajo, -90 = arriba
+				switch(idx)
+				{
+					case 0: return a >= -135 && a < -45;
+					case 1: return a >= -45 && a < 45;
+					case 2: return a >= 45 && a < 135;
+					default: return a >= 135 || a < -135;
+				}
+			};
+
+			var btn:TapBtn = {bg: iconSpr, txt: t, x: ix, y: iy, w: 0, h: 0, circle: false, cb: cb, accent: false, tint: 0xFFFFFFFF, visible: true, hit: hitF, page: page};
+			tapButtons.push(btn);
+			wheelTaps.push(btn);
+			paintTap(btn);
+		}
+
+		// pagina 0: menu principal (igual que la mockup)
+		sector(0, 0, 'charts', ICON_CHARTS, 0, askOpenChart);
+		sector(0, 1, 'camera editor options', ICON_OPTIONS, 0, function() showPanel('Song'));
+		sector(0, 2, 'back', ICON_BACK, 0, tryExit);
+		sector(0, 3, 'cam events', ICON_CAMERA, 0, function() wheelPage = 1);
+
+		// pagina 1: anadir eventos de camara
+		sector(1, 0, 'focus', null, 0xFF3D8BFF, function() { addEventAtPlayhead(CamEventType.FOCUS); wheelPage = 0; });
+		sector(1, 1, 'zoom', null, 0xFF2FB962, function() { addEventAtPlayhead(CamEventType.ZOOM); wheelPage = 0; });
+		sector(1, 2, 'bop', null, 0xFFE08A1E, function() { addEventAtPlayhead(CamEventType.BOP); wheelPage = 0; });
+		sector(1, 3, 'back', ICON_BACK, 0, function() wheelPage = 0);
+
+		var center:TapBtn = makeTap(pcx - cr, pcy - cr, cr * 2, cr * 2, 'Auto', autoGenerateFromSections, true, false, 14, 0xFF1A1A1A);
+		center.txt.setFormat(QuickPanelButton.panelFont(), 14, FlxColor.WHITE, CENTER);
+		wheelTaps.push(center);
+
+		// ---- fila inferior del panel derecho: Song / Save / Play
+		var rowY:Float = STAGE_H - 62;
+		makeTap(W - PANEL_W + 10, rowY, 52, 52, 'Song', function() showPanel('Song'), true, false, 12);
+		makeTap(W - 138, rowY, 52, 52, 'Save', function() saveLua(), true, false, 12);
+		playButton = makeTap(W - 72, rowY, 56, 56, '>', togglePlayback, true, true, 20);
+
+		// ---- boton para cerrar el panel de propiedades
+		closeBoxBtn = makeTap(W - 36, 6, 28, 22, 'x', closePanel, false, true, 14);
+
+		// ---- acciones de la seleccion (como en un editor de video)
+		var chipY:Float = STAGE_H - 70;
+		var cx:Float = stageX + 8;
+		chipTaps.push(makeTap(cx, chipY, 84, 34, 'Delete', deleteSelected, false, false, 13, 0xFFC0392B)); cx += 90;
+		chipTaps.push(makeTap(cx, chipY, 96, 34, 'Duplicate', duplicateSelected, false, false, 13)); cx += 102;
+		chipTaps.push(makeTap(cx, chipY, 84, 34, 'Go to', function()
+		{
+			var ev:CamEvent = primarySelected();
+			if(ev != null) { if(playing) setPlaying(false); seekTo(ev.time); }
+		}, false, false, 13)); cx += 90;
+		multiButton = makeTap(cx, chipY, 104, 34, 'Multi: OFF', function()
+		{
+			multiSelect = !multiSelect;
+			multiButton.txt.text = multiSelect ? 'Multi: ON' : 'Multi: OFF';
+		}, false, false, 13);
+		chipTaps.push(multiButton);
+
+		// ---- tira de controles del timeline (izquierda)
+		var sy:Float = RULER_Y;
+		var bh:Float = 38;
+		snapButton = makeTap(6, sy, LEFT_W - 12, bh, '1/16', function()
 		{
 			snapIndex = (snapIndex + 1) % quantizations.length;
 			saveData.data.snapIndex = snapIndex;
 			refreshSnapButton();
-		}, 80, BTN_H);
-		snapButton.cameras = [camUI];
-		add(snapButton);
-		x += 86;
-
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Zoom -', function() zoomTimeline(0.8), 56, BTN_H);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 60;
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Zoom +', function() zoomTimeline(1.25), 56, BTN_H);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 70;
-
-		var btn:PsychUIButton = new PsychUIButton(x, y, '+ Focus', function() addEventAtPlayhead(CamEventType.FOCUS), 64, BTN_H);
-		btn.normalStyle.bgColor = CamEventType.color(CamEventType.FOCUS);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 68;
-		var btn:PsychUIButton = new PsychUIButton(x, y, '+ Zoom', function() addEventAtPlayhead(CamEventType.ZOOM), 64, BTN_H);
-		btn.normalStyle.bgColor = CamEventType.color(CamEventType.ZOOM);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 68;
-		var btn:PsychUIButton = new PsychUIButton(x, y, '+ Bop', function() addEventAtPlayhead(CamEventType.BOP), 64, BTN_H);
-		btn.normalStyle.bgColor = CamEventType.color(CamEventType.BOP);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 78;
-
-		viewButton = new PsychUIButton(x, y, 'Free View', function() setCameraView(!cameraViewMode), 90, BTN_H);
-		viewButton.cameras = [camUI];
-		add(viewButton);
-	
-		x += 98;
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Undo', undo, 46, BTN_H);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 50;
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Redo', redo, 46, BTN_H);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 50;
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Dup', duplicateSelected, 40, BTN_H);
-		btn.cameras = [camUI];
-		add(btn);
-		x += 44;
-		var btn:PsychUIButton = new PsychUIButton(x, y, 'Del', deleteSelected, 40, BTN_H);
-		btn.normalStyle.bgColor = FlxColor.RED;
-		btn.normalStyle.textColor = FlxColor.WHITE;
-		btn.cameras = [camUI];
-		add(btn);
-		x += 44;
-		multiButton = new PsychUIButton(x, y, 'Multi: OFF', function()
-		{
-			multiSelect = !multiSelect;
-			multiButton.text.text = multiSelect ? 'Multi: ON' : 'Multi: OFF';
-		}, 76, BTN_H);
-		multiButton.cameras = [camUI];
-		add(multiButton);
+		}, false, false, 13);
+		sy += bh + 4;
+		makeTap(6, sy, LEFT_W - 12, bh, 'Z+', function() zoomTimeline(1.25), false, false, 14); sy += bh + 4;
+		makeTap(6, sy, LEFT_W - 12, bh, 'Z-', function() zoomTimeline(0.8), false, false, 14); sy += bh + 4;
+		makeTap(6, sy, LEFT_W - 12, bh, '|<', function() jumpEvent(-1), false, false, 14); sy += bh + 4;
+		makeTap(6, sy, LEFT_W - 12, bh, '>|', function() jumpEvent(1), false, false, 14);
 	}
 
 	function refreshSnapButton()
 	{
-		if(snapButton != null) snapButton.text.text = 'Snap 1/' + quantizations[snapIndex];
+		if(snapButton != null) snapButton.txt.text = '1/' + quantizations[snapIndex];
 	}
 
 	function refreshViewButtons()
 	{
-		if(viewButton != null) viewButton.text.text = cameraViewMode ? 'Camera View' : 'Free View';
+		if(viewButton != null) viewButton.txt.text = cameraViewMode ? 'Cam' : 'Free';
 		for (key => btn in viewToggleButtons)
 		{
 			var on:Bool = false;
@@ -1187,7 +1503,6 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 				case 'cameraView': on = cameraViewMode; label = 'Camera View';
 				case 'passepartout': on = showPassepartout; label = 'Passepartout';
 				case 'grid': on = showGrid; label = 'Timeline Grid';
-				case 'follow': on = followPlayhead; label = 'Follow Playhead';
 			}
 			btn.text.text = '  $label: ' + (on ? 'ON' : 'OFF');
 		}
@@ -1201,7 +1516,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		{
 			viewCX = simX;
 			viewCY = simY;
-			viewZoom = (simZoom) * Math.min(STAGE_W / FlxG.width, STAGE_H / FlxG.height);
+			viewZoom = (simZoom) * Math.min(stageW / FlxG.width, STAGE_H / FlxG.height);
 		}
 		saveData.data.cameraView = v;
 		refreshViewButtons();
@@ -1233,15 +1548,13 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	function zoomTimeline(factor:Float, ?anchorX:Null<Float>)
 	{
-		if(anchorX == null) anchorX = timeToX(Conductor.songPosition);
-		var anchorTime:Float = xToTime(anchorX);
+		// el cabezal esta fijo, asi que el zoom siempre es alrededor del cabezal
 		pxPerMs = FlxMath.bound(pxPerMs * factor, 0.01, 1.5);
-		tlScroll = Math.max(0, anchorTime - (anchorX - LABEL_W) / pxPerMs);
 		timelineDirty = true;
 	}
 
 	function visibleSpanMs():Float
-		return (FlxG.width - LABEL_W) / pxPerMs;
+		return (FlxG.width - 12 - LABEL_W) / pxPerMs;
 
 	// =================================================================== TIMELINE REFRESH
 	function refreshTimeline()
@@ -1269,7 +1582,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	function refreshRuler()
 	{
 		var left:Float = LABEL_W;
-		var right:Float = FlxG.width;
+		var right:Float = FlxG.width - 12;
 		var tStart:Float = xToTime(left);
 		var tEnd:Float = xToTime(right);
 		var used:Int = 0;
@@ -1353,7 +1666,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		blocks = [];
 		var used:Int = 0;
 		var left:Float = LABEL_W;
-		var right:Float = FlxG.width;
+		var right:Float = FlxG.width - 12;
 
 		for (ev in events)
 		{
@@ -1905,31 +2218,9 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		zoomWidgets.push(zoomModeDD);
 		zoomWidgets.push(zoomEaseDD);
 
-		// ----- botones de accion
-		var btn:PsychUIButton = new PsychUIButton(10, 262, 'Delete', deleteSelected, 100);
-		btn.normalStyle.bgColor = FlxColor.RED;
-		btn.normalStyle.textColor = FlxColor.WHITE;
-		tab_group.add(btn);
-		commonWidgets.push(btn);
-		var btn:PsychUIButton = new PsychUIButton(120, 262, 'Duplicate', duplicateSelected, 100);
-		tab_group.add(btn);
-		commonWidgets.push(btn);
-		var btn:PsychUIButton = new PsychUIButton(230, 262, 'Go to Event', function()
-		{
-			var ev:CamEvent = primarySelected();
-			if(ev != null) seekTo(ev.time);
-		}, 100);
-		tab_group.add(btn);
-		commonWidgets.push(btn);
-
-		var help:FlxText = new FlxText(10, 300, 340,
-			'Shortcuts:\n' +
-			'1 / 2 / 3 - Add Focus / Zoom / Bop at the playhead\n' +
-			'Space - Play / Pause    Delete - Remove selection\n' +
-			'Ctrl+C / V / D - Copy / Paste / Duplicate\n' +
-			'Ctrl+Z / Y - Undo / Redo    Ctrl+S - Save Lua\n' +
-			'Ctrl+Wheel - Timeline zoom    Shift+Wheel - Layers\n' +
-			'Middle mouse - Pan view    Enter - Playtest');
+		var help:FlxText = new FlxText(10, 262, 340,
+			'Tap an event to edit it. Drag the timeline to move the playhead.\n' +
+			'Pinch = zoom. Two fingers = scrub / pan the view.');
 		help.size = 11;
 		tab_group.add(help);
 
@@ -2014,7 +2305,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		if(ev == null)
 		{
-			evInfoText.text = 'No event selected.\nClick an event on the timeline, or add one with the + buttons.';
+			evInfoText.text = 'No event selected.\nTap an event on the timeline, or add one from the tool wheel.';
 			return;
 		}
 
@@ -2313,7 +2604,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		menuButton(tab_group, btnX, btnY, btnWid, 'Theme...', openThemePrompt);
 
 		btnY += 26;
-		var keys:Array<String> = ['cameraView', 'passepartout', 'grid', 'follow'];
+		var keys:Array<String> = ['cameraView', 'passepartout', 'grid'];
 		for (key in keys)
 		{
 			var btn:PsychUIButton = new PsychUIButton(btnX, btnY, '', function()
@@ -2348,35 +2639,35 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	function openThemePrompt()
 	{
 		if(!fileDialog.completed) return;
-		openSubState(new BasePrompt(500, 260, 'Camera Editor Theme', function(state:BasePrompt)
+		openSubState(new BasePrompt(560, 300, 'Camera Editor Theme', function(state:BasePrompt)
 		{
 			var btn:PsychUIButton = new PsychUIButton(state.bg.x + state.bg.width - 40, state.bg.y, 'X', state.close, 40);
 			btn.cameras = state.cameras;
 			state.add(btn);
 
-			var btnY = 320;
-			var names:Array<String> = ['Light', 'Dark', 'Default', 'V-Slice'];
-			var themes:Array<CameraEditorTheme> = [LIGHT, DARK, DEFAULT, VSLICE];
+			var y1:Float = state.bg.y + 70;
+			var names:Array<String> = ['Freeplay', 'Default', 'Light', 'Dark', 'V-Slice'];
+			var themes:Array<CameraEditorTheme> = [FREEPLAY, DEFAULT, LIGHT, DARK, VSLICE];
 			for (i in 0...names.length)
 			{
 				var themeToApply:CameraEditorTheme = themes[i];
-				var b:PsychUIButton = new PsychUIButton(0, btnY, names[i], function() changeTheme(themeToApply));
+				var b:PsychUIButton = new PsychUIButton(0, y1, names[i], function() changeTheme(themeToApply), 90);
 				b.screenCenter(X);
-				b.x += (i - 1.5) * 120;
+				b.x += (i - 2) * 100;
 				b.cameras = state.cameras;
 				state.add(b);
 			}
 
-			btnY += 60;
-			var customBtn:PsychUIButton = new PsychUIButton(0, btnY, 'Custom', function() changeTheme(CUSTOM));
+			var y2:Float = y1 + 48;
+			var customBtn:PsychUIButton = new PsychUIButton(0, y2, 'Use Custom', function() changeTheme(CUSTOM), 120);
 			customBtn.screenCenter(X);
-			customBtn.x -= 180;
 			customBtn.cameras = state.cameras;
 			state.add(customBtn);
 
+			var y3:Float = y2 + 70;
 			function colorInput(offsetX:Float, label:String, initial:String, onSet:String->Void)
 			{
-				var input:PsychUIInputText = new PsychUIInputText(0, btnY, 80, initial, 10);
+				var input:PsychUIInputText = new PsychUIInputText(0, y3, 80, initial, 10);
 				input.maxLength = 6;
 				input.filterMode = ONLY_HEXADECIMAL;
 				input.forceCase = UPPER_CASE;
@@ -2394,9 +2685,10 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 				state.add(input);
 			}
 
-			colorInput(-60, 'BG Color:', saveData.data.customBgColor, function(c:String) saveData.data.customBgColor = c);
-			colorInput(40, 'Row 1:', saveData.data.customRowColors[0], function(c:String) saveData.data.customRowColors[0] = c);
-			colorInput(140, 'Row 2:', saveData.data.customRowColors[1], function(c:String) saveData.data.customRowColors[1] = c);
+			colorInput(-150, 'Background:', saveData.data.customBgColor, function(c:String) saveData.data.customBgColor = c);
+			colorInput(-50, 'Row 1:', saveData.data.customRowColors[0], function(c:String) saveData.data.customRowColors[0] = c);
+			colorInput(50, 'Row 2:', saveData.data.customRowColors[1], function(c:String) saveData.data.customRowColors[1] = c);
+			colorInput(150, 'Accent:', saveData.data.customAccentColor, function(c:String) saveData.data.customAccentColor = c);
 		}));
 	}
 
@@ -2666,17 +2958,18 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		var minutes:Int = Math.floor(total / 60000);
 		var seconds:Int = Math.floor((total % 60000) / 1000);
 		var millis:Int = Math.floor(total % 1000);
-		return minutes + ':' + (seconds < 10 ? '0' : '') + seconds + '.' + (millis < 100 ? (millis < 10 ? '00' : '0') : '') + millis;
+		return (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds + '.' + (millis < 100 ? (millis < 10 ? '00' : '0') : '') + millis;
 	}
 
 	function mouseOverUI():Bool
 	{
-		if(mainBox != null && !mainBox.isMinimized && FlxG.mouse.overlaps(mainBox.bg, camUI)) return true;
+		if(mainBox != null && mainBox.visible && !mainBox.isMinimized && FlxG.mouse.overlaps(mainBox.bg, camUI)) return true;
 		if(upperBox != null && !upperBox.isMinimized && FlxG.mouse.overlaps(upperBox.bg, camUI)) return true;
 		if(mainBox != null)
 		{
-			for (tab in mainBox.tabs)
-				if(FlxG.mouse.overlaps(tab, camUI)) return true;
+			if(mainBox.visible)
+				for (tab in mainBox.tabs)
+					if(FlxG.mouse.overlaps(tab, camUI)) return true;
 		}
 		if(upperBox != null)
 		{
@@ -2713,6 +3006,14 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		if(FlxG.sound.music != null && !playing)
 			FlxG.sound.music.time = Conductor.songPosition;
 
+		#if android
+		if(subState == null && FlxG.android.justReleased.BACK)
+		{
+			tryExit();
+			return;
+		}
+		#end
+
 		var canInput:Bool = (PsychUIInputText.focusOn == null && lastFocus == null);
 		lastFocus = PsychUIInputText.focusOn;
 		if(subState == null)
@@ -2728,27 +3029,17 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		applyView();
 		updateOverlay();
 
-		// ---- timeline
-		if(playing && followPlayhead)
-		{
-			var px:Float = timeToX(Conductor.songPosition);
-			if(px > FlxG.width - 60 || px < LABEL_W)
-			{
-				tlScroll = Math.max(0, Conductor.songPosition - visibleSpanMs() * 0.15);
-				timelineDirty = true;
-			}
-		}
-		if(Math.abs(Conductor.songPosition - lastTime) > 0.001 || timelineDirty) timelineDirty = true;
+		// ---- timeline: el cabezal esta fijo y es la linea la que se desliza debajo
+		tlScroll = Conductor.songPosition - (playheadX - LABEL_W) / pxPerMs;
+		if(Math.abs(Conductor.songPosition - lastTime) > 0.001) timelineDirty = true;
 		if(timelineDirty) refreshTimeline();
 
-		var phX:Float = timeToX(Conductor.songPosition);
-		playhead.visible = playheadTop.visible = (phX >= LABEL_W && phX <= FlxG.width);
-		playhead.x = phX - 1;
-		playheadTop.x = phX - playheadTop.width / 2;
+		updatePanels();
+
+		curBubbleTxt.text = formatTime(Conductor.songPosition);
+		totalBubbleTxt.text = formatTime(songLength);
 
 		var sec:Int = sectionAt(Conductor.songPosition);
-		var beatNum:Float = (Conductor.songPosition - secTimes[sec]) / secCrochets[sec] + (secBeats.length > 0 ? sumBeats(sec) : 0);
-		timeText.text = formatTime(Conductor.songPosition) + ' / ' + formatTime(songLength) + '   Beat ' + Std.string(Math.floor(beatNum));
 		infoText.text = 'Camera: ' + Std.string(FlxMath.roundDecimal(simX, 0)) + ', ' + Std.string(FlxMath.roundDecimal(simY, 0)) +
 			'   Zoom: ' + Std.string(FlxMath.roundDecimal(simZoom, 3)) + '   Bop x' + Std.string(FlxMath.roundDecimal(simBop, 2)) +
 			'   Section ' + sec + (cameraViewMode ? '   [Camera View]' : '   [Free View]');
@@ -2811,7 +3102,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	{
 		if(cameraViewMode)
 		{
-			var fit:Float = Math.min(STAGE_W / FlxG.width, STAGE_H / FlxG.height);
+			var fit:Float = Math.min(stageW / FlxG.width, STAGE_H / FlxG.height);
 			viewZoom = (simZoom + bopOffset) * fit;
 			viewCX = simX;
 			viewCY = simY;
@@ -2835,9 +3126,9 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	/** Coloca un sprite recortado al viewport del stage (en coordenadas de pantalla). */
 	function setClamped(spr:FlxSprite, x:Float, y:Float, w:Float, h:Float)
 	{
-		var x0:Float = Math.max(x, 0);
+		var x0:Float = Math.max(x, stageX);
 		var y0:Float = Math.max(y, 0);
-		var x1:Float = Math.min(x + w, STAGE_W);
+		var x1:Float = Math.min(x + w, stageX + stageW);
 		var y1:Float = Math.min(y + h, STAGE_H);
 		if(x1 <= x0 || y1 <= y0)
 		{
@@ -2864,16 +3155,16 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		if(showPassepartout)
 		{
-			setClamped(dimRects[0], 0, 0, STAGE_W, ry);
-			setClamped(dimRects[1], 0, ry + rh, STAGE_W, STAGE_H - (ry + rh));
-			setClamped(dimRects[2], 0, ry, rx, rh);
-			setClamped(dimRects[3], rx + rw, ry, STAGE_W - (rx + rw), rh);
+			setClamped(dimRects[0], stageX, 0, stageW, ry);
+			setClamped(dimRects[1], stageX, ry + rh, stageW, STAGE_H - (ry + rh));
+			setClamped(dimRects[2], stageX, ry, rx - stageX, rh);
+			setClamped(dimRects[3], rx + rw, ry, stageX + stageW - (rx + rw), rh);
 		}
 		else for (d in dimRects) d.visible = false;
 
 		rectLabel.text = 'CAMERA  ' + Std.string(FlxMath.roundDecimal(simZoom, 2)) + 'x';
-		rectLabel.setPosition(Math.max(4, rx + 6), Math.max(ry + 6, 22));
-		rectLabel.visible = (rx + 6 < STAGE_W && ry < STAGE_H);
+		rectLabel.setPosition(Math.max(stageX + 4, rx + 6), Math.max(ry + 6, 56));
+		rectLabel.visible = (rx + 6 < stageX + stageW && ry < STAGE_H);
 
 		// --- marcador del destino del evento Focus seleccionado
 		var ev:CamEvent = primarySelected();
@@ -2884,7 +3175,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 			var target:FlxPoint = eventTarget(ev, _tmpPoint);
 			var mx:Float = worldToViewX(target.x);
 			var my:Float = worldToViewY(target.y);
-			var inside:Bool = (mx >= 0 && mx <= STAGE_W && my >= 0 && my <= STAGE_H);
+			var inside:Bool = (mx >= stageX && mx <= stageX + stageW && my >= 0 && my <= STAGE_H);
 			markerH.visible = markerV.visible = markerDot.visible = inside;
 			markerH.setPosition(mx - 13, my - 1);
 			markerV.setPosition(mx - 1, my - 13);
@@ -2969,29 +3260,29 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		var my:Float = FlxG.mouse.screenY;
 		var overUI:Bool = mouseOverUI();
 
+		// botones propios (barra izquierda, rueda, chips...) y gestos de dos dedos
+		if(updateTaps(mx, my, overUI)) return;
 		if(handleGestures(overUI)) return;
 
-		var inStage:Bool = (!overUI && mx >= 0 && mx < STAGE_W && my >= 0 && my < STAGE_H);
-		var inTimeline:Bool = (!overUI && my >= RULER_Y && mx >= 0 && my < FlxG.height);
+		var inStage:Bool = (!overUI && mx >= stageX && mx < stageX + stageW && my >= 0 && my < STAGE_H);
+		var inTimeline:Bool = (!overUI && my >= TOOLBAR_Y && mx >= LABEL_W && mx < FlxG.width - 6);
 
 		// ---------- rueda
 		if(FlxG.mouse.wheel != 0 && !overUI)
 		{
 			if(inStage && !cameraViewMode)
 			{
-				var before:Float = camStage.zoom;
 				var wx:Float = viewToWorldX(mx);
 				var wy:Float = viewToWorldY(my);
 				viewZoom = FlxMath.bound(viewZoom * Math.pow(1.12, FlxG.mouse.wheel), 0.05, 3);
 				camStage.zoom = viewZoom;
-				// mantener el punto bajo el cursor
 				viewCX = wx - (mx - camStage.x - camStage.width / 2) / viewZoom;
 				viewCY = wy - (my - camStage.y - camStage.height / 2) / viewZoom;
 			}
 			else if(inTimeline)
 			{
 				if(FlxG.keys.pressed.CONTROL)
-					zoomTimeline(FlxG.mouse.wheel > 0 ? 1.15 : 1 / 1.15, mx);
+					zoomTimeline(FlxG.mouse.wheel > 0 ? 1.15 : 1 / 1.15);
 				else if(FlxG.keys.pressed.SHIFT)
 				{
 					layerScroll = Std.int(FlxMath.bound(layerScroll - FlxG.mouse.wheel, 0, Math.max(0, layers.length - VISIBLE_ROWS)));
@@ -2999,14 +3290,14 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 				}
 				else
 				{
-					tlScroll = Math.max(0, tlScroll - FlxG.mouse.wheel * visibleSpanMs() * 0.1);
-					timelineDirty = true;
+					if(playing) setPlaying(false);
+					seekTo(Math.max(0, Conductor.songPosition - FlxG.mouse.wheel * visibleSpanMs() * 0.05));
 				}
 			}
 		}
 
-		// ---------- paneo de la vista libre
-		if(FlxG.mouse.justPressedMiddle && inStage && !cameraViewMode)
+		// ---------- paneo de la vista libre (rueda central / boton derecho)
+		if((FlxG.mouse.justPressedMiddle || FlxG.mouse.justPressedRight) && inStage && !cameraViewMode)
 		{
 			dragMode = DRAG_PAN;
 			dragStartMX = mx;
@@ -3016,13 +3307,20 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		}
 		if(dragMode == DRAG_PAN)
 		{
-			if(FlxG.mouse.pressedMiddle)
+			if(FlxG.mouse.pressedMiddle || FlxG.mouse.pressedRight)
 			{
 				viewCX = panStartCX - (mx - dragStartMX) / camStage.zoom;
 				viewCY = panStartCY - (my - dragStartMY) / camStage.zoom;
 			}
 			else dragMode = DRAG_NONE;
 			return;
+		}
+
+		// ---------- boton derecho sobre la linea de tiempo: tambien desliza el tiempo
+		if(FlxG.mouse.justPressedRight && inTimeline && dragMode == DRAG_NONE)
+		{
+			beginTimePan(mx, false);
+			rightPanning = true;
 		}
 
 		// ---------- inicio de click
@@ -3035,18 +3333,15 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		// ---------- arrastre
 		if(dragMode != DRAG_NONE)
 		{
-			if(FlxG.mouse.pressed) updateDrag(mx, my);
+			if(FlxG.mouse.pressed || (rightPanning && FlxG.mouse.pressedRight)) updateDrag(mx, my);
 			else endDrag();
 		}
 	}
 
-	/**
-	 * Gestos tactiles estilo editor de video:
-	 *  - Pellizco en la linea de tiempo: zoom horizontal. Dos dedos arrastrando: desplazar.
-	 *  - Pellizco / dos dedos sobre el stage: zoom y paneo de la vista libre.
-	 */
+	/** Gestos de dos dedos: pellizco = zoom, arrastrar = mover el tiempo (timeline) o la vista (stage). */
 	function handleGestures(overUI:Bool):Bool
 	{
+		#if FLX_TOUCH
 		var pressed:Array<FlxTouch> = [];
 		for (t in FlxG.touches.list)
 			if(t != null && t.pressed) pressed.push(t);
@@ -3068,44 +3363,60 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		if(!pinchActive)
 		{
-			// empieza el gesto: se cancela cualquier arrastre de un solo dedo
 			pinchActive = true;
+			pinchDist = dist;
+			pinchMidX = midX;
+			pinchMidY = midY;
 			dragMode = DRAG_NONE;
 			dragAnchor = null;
 			dragSnapshot = null;
-		}
-		else
-		{
-			if(midY >= RULER_Y)
+			if(pressedTap != null)
 			{
-				if(dist > 20 && pinchDist > 20) zoomTimeline(dist / pinchDist, midX);
-				tlScroll = Math.max(0, tlScroll - (midX - pinchMidX) / pxPerMs);
-				var rowDelta:Float = (midY - pinchMidY) / ROW_H;
-				if(Math.abs(rowDelta) >= 1)
-				{
-					layerScroll = Std.int(FlxMath.bound(layerScroll - Math.round(rowDelta), 0, Math.max(0, layers.length - VISIBLE_ROWS)));
-					pinchMidY = midY;
-				}
+				pressedTap.bg.alpha = 1;
+				pressedTap = null;
+			}
+			return true;
+		}
+
+		if(midY >= TOOLBAR_Y)
+		{
+			if(dist > 20 && pinchDist > 20) zoomTimeline(dist / pinchDist);
+			if(playing) setPlaying(false);
+			seekTo(Math.max(0, Conductor.songPosition - (midX - pinchMidX) / pxPerMs));
+			var rowDelta:Float = (midY - pinchMidY) / ROW_H;
+			if(Math.abs(rowDelta) >= 1)
+			{
+				layerScroll = Std.int(FlxMath.bound(layerScroll - Math.round(rowDelta), 0, Math.max(0, layers.length - VISIBLE_ROWS)));
+				pinchMidY = midY;
 				timelineDirty = true;
 			}
-			else if(!cameraViewMode && midY < STAGE_H && midX < STAGE_W)
-			{
-				var wx:Float = viewToWorldX(midX);
-				var wy:Float = viewToWorldY(midY);
-				if(dist > 20 && pinchDist > 20) viewZoom = FlxMath.bound(viewZoom * (dist / pinchDist), 0.05, 3);
-				camStage.zoom = viewZoom;
-				// el punto entre los dedos se queda bajo los dedos (zoom + paneo a la vez)
-				viewCX = wx - (midX - camStage.x - camStage.width / 2) / viewZoom;
-				viewCY = wy - (midY - camStage.y - camStage.height / 2) / viewZoom;
-				viewCX -= (midX - pinchMidX) / viewZoom;
-				viewCY -= (midY - pinchMidY) / viewZoom;
-			}
+		}
+		else if(!cameraViewMode && midX >= stageX && midX < stageX + stageW)
+		{
+			var wx:Float = viewToWorldX(midX);
+			var wy:Float = viewToWorldY(midY);
+			if(dist > 20 && pinchDist > 20) viewZoom = FlxMath.bound(viewZoom * (dist / pinchDist), 0.05, 3);
+			camStage.zoom = viewZoom;
+			viewCX = wx - (midX - camStage.x - camStage.width / 2) / viewZoom - (midX - pinchMidX) / viewZoom;
+			viewCY = wy - (midY - camStage.y - camStage.height / 2) / viewZoom - (midY - pinchMidY) / viewZoom;
 		}
 
 		pinchDist = dist;
 		pinchMidX = midX;
-		if(midY >= RULER_Y && Math.abs(midY - pinchMidY) < ROW_H) {} else pinchMidY = midY;
+		if(!(midY >= TOOLBAR_Y && Math.abs(midY - pinchMidY) < ROW_H)) pinchMidY = midY;
 		return true;
+		#else
+		return false;
+		#end
+	}
+
+	function beginTimePan(mx:Float, tapSeeks:Bool)
+	{
+		dragMode = DRAG_TLPAN;
+		dragStartMX = mx;
+		tlPanStartScroll = Conductor.songPosition; // (aqui guarda el tiempo con el que empezo el arrastre)
+		tlPanMoved = false;
+		tlPanStartTime = tapSeeks ? xToTime(mx) : -1;
 	}
 
 	function startStageClick(mx:Float, my:Float)
@@ -3130,28 +3441,20 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	function startTimelineClick(mx:Float, my:Float)
 	{
-		// regla: scrub
-		if(my >= RULER_Y && my < ROWS_Y && mx >= LABEL_W)
+		var inRows:Bool = (my >= ROWS_Y && my < ROWS_Y + VISIBLE_ROWS * ROW_H);
+
+		// la regla / burbujas: arrastrar mueve el tiempo
+		if(!inRows)
 		{
-			dragMode = DRAG_SCRUB;
-			if(playing) setPlaying(false);
-			seekTo(xToTime(mx));
+			beginTimePan(mx, true);
 			return;
 		}
-
-		if(my < ROWS_Y || my >= ROWS_Y + VISIBLE_ROWS * ROW_H) return;
 
 		var layer:Int = layerAtY(my);
-		if(mx < LABEL_W)
-		{
-			curLayer = layer;
-			onLayersChanged();
-			return;
-		}
-
 		var b:CamBlock = blockAt(mx, my);
 		if(b != null)
 		{
+			if(playing) setPlaying(false);
 			var shift:Bool = FlxG.keys.pressed.SHIFT || FlxG.keys.pressed.CONTROL || multiSelect;
 			if(shift)
 			{
@@ -3173,23 +3476,11 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 			return;
 		}
 
-		// zona vacia: deseleccionar y mover el playhead
+		// zona vacia: deseleccionar; arrastrar mueve el tiempo y un toque coloca el cabezal ahi
 		curLayer = layer;
 		if(selected.length > 0 && !multiSelect) selected = [];
 		onSelectionChanged();
-
-		#if mobile
-		// en tactil: arrastrar desplaza la linea de tiempo, un toque mueve el playhead (como en un editor de video)
-		dragMode = DRAG_TLPAN;
-		dragStartMX = mx;
-		tlPanStartScroll = tlScroll;
-		tlPanMoved = false;
-		tlPanStartTime = xToTime(mx);
-		#else
-		if(playing) setPlaying(false);
-		seekTo(snapTime(xToTime(mx)));
-		dragMode = DRAG_SCRUB;
-		#end
+		beginTimePan(mx, true);
 	}
 
 	function updateDrag(mx:Float, my:Float)
@@ -3200,12 +3491,12 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 				var t:Float = xToTime(mx);
 				seekTo(FlxG.keys.pressed.SHIFT ? t : (my >= ROWS_Y ? snapTime(t) : t));
 
-			case 6: // DRAG_TLPAN
-				if(Math.abs(mx - dragStartMX) > 8) tlPanMoved = true;
+			case 6: // DRAG_TLPAN (deslizar la linea = mover el tiempo)
+				if(Math.abs(mx - dragStartMX) > 6) tlPanMoved = true;
 				if(tlPanMoved)
 				{
-					tlScroll = Math.max(0, tlPanStartScroll - (mx - dragStartMX) / pxPerMs);
-					timelineDirty = true;
+					if(playing) setPlaying(false);
+					seekTo(Math.max(0, tlPanStartScroll - (mx - dragStartMX) / pxPerMs));
 				}
 
 			case 2: // DRAG_MOVE
@@ -3298,7 +3589,8 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	function endDrag()
 	{
-		if(dragMode == DRAG_TLPAN && !tlPanMoved)
+		rightPanning = false;
+		if(dragMode == DRAG_TLPAN && !tlPanMoved && tlPanStartTime >= 0)
 		{
 			if(playing) setPlaying(false);
 			seekTo(snapTime(tlPanStartTime));
