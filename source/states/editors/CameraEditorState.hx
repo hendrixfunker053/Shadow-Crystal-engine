@@ -2899,6 +2899,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		setPlaying(false);
 		saveData.flush();
 		StageData.loadDirectory(SONG);
+		PlayState.returnToCameraEditor = true;
 		PlayState.chartingMode = true;
 		LoadingState.loadAndSwitchState(new PlayState());
 		ClientPrefs.toggleVolumeKeys(true);
