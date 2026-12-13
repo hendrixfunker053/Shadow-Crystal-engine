@@ -75,7 +75,7 @@ class TouchInput
 	static var computedFrame:Int = -1;
 
 	static var activeTouches:Int = 0;
-	static var primaryBlocked:Bool = false;
+	static var primaryBlocked:Bool = false;	
 	static var primaryTouchId:Int = -1;
 	static var primaryTouchOnControl:Bool = false;
 	static var initialized:Bool = false;
@@ -436,6 +436,8 @@ class TouchInput
 	static function toGameY(stageY:Float):Float
 		return (stageY - FlxG.game.y) / FlxG.scaleMode.scale.y;
 
+	// Forward the primary finger as normal mouse input. Psych-UI and both editors
+	// are built around FlxG.mouse, so TouchInput gestures alone are not enough.
 	static function dispatchTouchMouse(type:String, stageX:Float, stageY:Float, buttonDown:Bool)
 	{
 		if (FlxG.stage == null) return;
