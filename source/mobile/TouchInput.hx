@@ -76,6 +76,8 @@ class TouchInput
 
 	static var activeTouches:Int = 0;
 	static var primaryBlocked:Bool = false;
+	static var primaryTouchId:Int = -1;
+	static var primaryTouchOnControl:Bool = false;
 	static var initialized:Bool = false;
 
 	public static function init()
@@ -434,13 +436,25 @@ class TouchInput
 	static function toGameY(stageY:Float):Float
 		return (stageY - FlxG.game.y) / FlxG.scaleMode.scale.y;
 
+	static function dispatchTouchMouse(type:String, stageX:Float, stageY:Float, buttonDown:Bool)
+	{
+		if (FlxG.stage == null) return;
+		FlxG.stage.dispatchEvent(new MouseEvent(type, true, false, stageX, stageY, null, false, false, false, buttonDown));
+	}
+
 	static function onTouchBegin(e:TouchEvent)
 	{
 		if (FlxG.game == null || FlxG.scaleMode == null) return;
 		var x:Float = toGameX(e.stageX);
 		var y:Float = toGameY(e.stageY);
 		var onControl:Bool = buttonAt(x, y) != null || controlAt(x, y) != null;
-		if (activeTouches == 0) primaryBlocked = onControl;
+		if (activeTouches == 0)
+		{
+			primaryTouchId = e.touchPointID;
+			primaryTouchOnControl = onControl;
+			primaryBlocked = onControl;
+			if (!onControl) dispatchTouchMouse(MouseEvent.MOUSE_DOWN, e.stageX, e.stageY, true);
+		}
 		activeTouches++;
 		pending.push({type: BEGIN, id: e.touchPointID, x: x, y: y});
 	}
@@ -448,14 +462,24 @@ class TouchInput
 	static function onTouchMove(e:TouchEvent)
 	{
 		if (FlxG.game == null || FlxG.scaleMode == null) return;
+		if (e.touchPointID == primaryTouchId && !primaryTouchOnControl)
+			dispatchTouchMouse(MouseEvent.MOUSE_MOVE, e.stageX, e.stageY, true);
 		pending.push({type: MOVE, id: e.touchPointID, x: toGameX(e.stageX), y: toGameY(e.stageY)});
 	}
 
 	static function onTouchEnd(e:TouchEvent)
 	{
+		if (e.touchPointID == primaryTouchId)
+		{
+			if (!primaryTouchOnControl && FlxG.game != null && FlxG.scaleMode != null)
+				dispatchTouchMouse(MouseEvent.MOUSE_UP, e.stageX, e.stageY, false);
+			primaryTouchId = -1;
+			primaryTouchOnControl = false;
+		}
 		if (activeTouches > 0) activeTouches--;
-		if (FlxG.game == null || FlxG.scaleMode == null) return;
-		pending.push({type: END, id: e.touchPointID, x: toGameX(e.stageX), y: toGameY(e.stageY)});
+		if (FlxG.game != null && FlxG.scaleMode != null)
+			pending.push({type: END, id: e.touchPointID, x: toGameX(e.stageX), y: toGameY(e.stageY)});
+		if (activeTouches == 0) primaryBlocked = false;
 	}
 
 	static function onMouseEvent(e:MouseEvent)
@@ -465,9 +489,13 @@ class TouchInput
 
 	static function clearTouches()
 	{
+		if (primaryTouchId >= 0 && !primaryTouchOnControl && FlxG.stage != null)
+			dispatchTouchMouse(MouseEvent.MOUSE_UP, 0, 0, false);
 		pending.resize(0);
 		points.clear();
 		activeTouches = 0;
+		primaryTouchId = -1;
+		primaryTouchOnControl = false;
 		primaryBlocked = false;
 	}
 

@@ -24,7 +24,6 @@ import cutscenes.DialogueBoxPsych;
 import states.StoryMenuState;
 import states.FreeplayState;
 import states.editors.ChartingState;
-import states.editors.CameraEditorState;
 import states.editors.CharacterEditorState;
 
 import substates.PauseSubState;
@@ -190,7 +189,6 @@ class PlayState extends MusicBeatState
 	private var updateTime:Bool = true;
 	public static var changedDifficulty:Bool = false;
 	public static var chartingMode:Bool = false;
-	/** True only when gameplay was launched from the Camera Editor. */
 	public static var returnToCameraEditor:Bool = false;
 
 	//Gameplay settings
@@ -2053,18 +2051,15 @@ class PlayState extends MusicBeatState
 		persistentUpdate = false;
 		paused = true;
 
-		if(FlxG.sound.music != null)
-			FlxG.sound.music.stop();
-		if(vocals != null)
-			vocals.pause();
-		if(opponentVocals != null)
-			opponentVocals.pause();
+		if(FlxG.sound.music != null) FlxG.sound.music.stop();
+		if(vocals != null) vocals.pause();
+		if(opponentVocals != null) opponentVocals.pause();
 
 		#if DISCORD_ALLOWED
 		DiscordClient.resetClientID();
 		#end
 
-		if (returnToCameraEditor)
+		if(returnToCameraEditor)
 		{
 			returnToCameraEditor = false;
 			chartingMode = false;
