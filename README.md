@@ -2,9 +2,9 @@ Friday Night Funkin': Shadow Crystal Engine
 
 Shadow Crystal Engine is a personal and experimental Friday Night Funkin' engine based on Psych Engine 1.0.4.
 
-My goal with this project is to experiment with engine development, create custom gameplay systems, improve mobile compatibility and explore new possibilities for mod customization.
+My goal is to experiment with engine development, create custom gameplay systems, improve mobile compatibility and explore new possibilities for mod customization.
 
-Shadow Crystal is a passion project that combines programming, experimentation and AI-assisted development.
+Shadow Crystal is a passion project made for fun and learning.
 
 ---
 
@@ -12,41 +12,32 @@ Important Notice — AI-Assisted Development
 
 Shadow Crystal is developed using a technique commonly known as Vibecoding.
 
-My development workflow involves writing an initial mechanic or system in Lua and then providing it to an AI to analyze, refine, translate and integrate its functionality into the engine's Haxe source code.
+My development process involves writing an initial mechanic or system in Lua and then providing it to an AI to refine, convert and integrate its functionality into the engine's Haxe source code.
 
 My development workflow
 
-1. Lua Prototyping: I write the initial Lua script containing the mechanic or functionality I want to implement.
-2. AI Assistance: I provide the script to an AI, which analyzes the code and helps improve its implementation.
+1. Lua Prototyping: I write the initial Lua script containing the functionality I want.
+2. AI Assistance: I provide the script to an AI to analyze and improve it.
 3. Haxe Conversion: The AI helps translate the Lua logic into native Haxe code.
-4. Source Integration: I incorporate the resulting implementation into the engine's source files, States or classes.
-5. Testing and Refinement: I compile and test the implementation, correcting problems when necessary.
+4. Source Integration: I integrate the resulting code into the engine's States, classes or other source files.
+5. Testing: I compile and test the implementation, fixing problems when necessary.
 
-This workflow allows me to experiment with engine-level functionality without having to manually write every implementation from scratch.
+This workflow allows me to experiment with engine functionality and bring my ideas to life.
 
 Important limitations
 
 - AI-generated code may contain errors.
 - Some implementations require manual corrections.
 - Not every Lua function has a direct Haxe equivalent.
-- Generated code is not guaranteed to be optimized.
 - Some features may be experimental or incomplete.
 
-Shadow Crystal is an engine I develop for fun, personal experimentation and learning. It is NOT intended to be a general-purpose modding engine or a professional replacement for established engines.
+Shadow Crystal is a personal engine made for fun, not a general-purpose modding engine or a professional replacement for other engines.
 
 A Personal Message
 
-I know that not everyone will agree with my decision to use AI during the development of Shadow Crystal. Some people may dislike it, criticize the project or even hate it because of that, and honestly, I understand that AI-assisted development is a controversial topic.
+I know some people may dislike the use of AI in this project, and that's fine.
 
-However, I want to make something clear: I'm not making Shadow Crystal to revolutionize FNF modding, replace other engines or become the next big thing in the community.
-
-I'm simply making it because I enjoy experimenting, learning new things and creating something of my own.
-
-I use AI because it helps me bring my ideas to life, especially when working with Haxe and modifying the engine's source code. That doesn't mean the project is perfect, nor am I trying to present it as some groundbreaking achievement.
-
-At the end of the day, Shadow Crystal is just a personal project made for fun. It doesn't need to change the modding scene or impress everyone to be worth making.
-
-You don't have to like how I develop it, but I hope you can respect that I'm simply having fun creating something I enjoy.
+I'm not trying to revolutionize FNF modding or create the next big engine. I'm just making something I enjoy, with the help of AI.
 
 ---
 
@@ -82,15 +73,13 @@ Its intended functionality includes:
 - Improved editing workflow.
 - Integration with chart editing.
 
-The goal is to make camera editing more accessible without constantly modifying source code manually.
+The goal is to make camera editing easier without constantly modifying source code manually.
 
 Chart Editor
 
 Shadow Crystal also maintains and experiments with Psych Engine's Chart Editor.
 
-My development focus includes improving its usability and exploring additional editing functionality.
-
-Some areas of interest include:
+My development focus includes:
 
 - Better editing workflows.
 - Camera editing integration.
@@ -157,13 +146,13 @@ I use Haxe for native engine development, including:
 
 AI-Assisted Lua-to-Haxe Workflow
 
-One of the most important parts of my development process is using Lua as a starting point for new functionality.
+I use Lua as a starting point for new functionality.
 
-I first write the intended behavior in Lua, then give the script to an AI to help refine it and translate it into Haxe.
+I first write the intended behavior in Lua, then provide the script to an AI to help refine and translate it into Haxe.
 
 The resulting code is adapted and integrated into the engine's source.
 
-This is a manual, AI-assisted development workflow, not an automatic universal Lua-to-Haxe compiler.
+This is a manual, AI-assisted development workflow, not an automatic Lua-to-Haxe compiler.
 
 ---
 
@@ -217,15 +206,15 @@ Project Philosophy
 
 I develop Shadow Crystal around five main ideas:
 
-1. Experimentation: I want to explore new ways to develop an FNF engine.
-2. Learning: I use the project to improve my Lua and Haxe programming skills.
-3. Customization: I want to give mods more freedom over their presentation and interfaces.
-4. Accessibility: I aim to improve the experience on mobile devices.
-5. Fun: Most importantly, I want to enjoy creating something of my own.
+1. Experimentation: Explore new ways to develop an FNF engine.
+2. Learning: Improve my Lua and Haxe programming skills.
+3. Customization: Give mods more freedom over their presentation and interfaces.
+4. Accessibility: Improve the experience on mobile devices.
+5. Fun: Enjoy creating something of my own.
 
 Shadow Crystal is not intended to compete with professional engines or become a universal development framework.
 
-It's a personal project that grows through experimentation.
+It's simply a personal project that grows through experimentation.
 
 ---
 
@@ -254,11 +243,11 @@ Original contributors include:
 - KadeDev — Chart Editor improvements.
 - All other Psych Engine contributors.
 
-Shadow Crystal Development
+Shadow Crystal
 
 Hendrixfunker053 — Creator and developer.
 
-I'm responsible for the project's direction, experimentation, Lua prototyping, source modifications and integration of new functionality, with assistance from AI development tools.
+I handle the project's direction, Lua prototyping, source modifications and integration of new functionality, with assistance from AI development tools.
 
 ---
 
@@ -270,6 +259,6 @@ Shadow Crystal is an unofficial fan-made project. It is not affiliated with, end
 
 This project is provided for educational, experimental and entertainment purposes.
 
-Made with Lua, Haxe, AI-assisted development and enthusiasm.
+Made with Lua, Haxe and AI assistance.
 
 Shadow Crystal Engine — My personal FNF engine project.
