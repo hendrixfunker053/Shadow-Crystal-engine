@@ -1,160 +1,110 @@
 Friday Night Funkin': Shadow Crystal Engine
 
-Shadow Crystal Engine is a personal and experimental Friday Night Funkin' engine based on Psych Engine 1.0.4.
+Shadow Crystal Engine is my personal experimental fork of Psych Engine 1.0.4. I develop it as a way to learn more about Lua and Haxe, experiment with new mechanics, and add features that I find interesting.
 
-My goal is to experiment with engine development, create custom gameplay systems, improve mobile compatibility and explore new possibilities for mod customization.
+This project is mainly for personal use, experimentation, and fun.
 
-Shadow Crystal is a passion project made for fun and learning.
+AI-Assisted Development
 
----
+AI tools are part of my development workflow. I use them to help refine scripts, translate prototypes into Haxe, understand source code, and integrate new features.
 
-Important Notice — AI-Assisted Development
+My Development Workflow
 
-Shadow Crystal is developed using a technique commonly known as Vibecoding.
+1. I create a Lua script or prototype for a mechanic or feature.
+2. I provide the script and explain what I want to achieve.
+3. AI helps refine the implementation and translate the idea into Haxe when necessary.
+4. I work on integrating the resulting code into the engine's source, such as States, classes, and other systems.
+5. I compile, test, and fix problems during development.
 
-My development process involves writing an initial mechanic or system in Lua and then providing it to an AI to refine, convert and integrate its functionality into the engine's Haxe source code.
-
-My development workflow
-
-1. Lua Prototyping: I write the initial Lua script containing the functionality I want.
-2. AI Assistance: I provide the script to an AI to analyze and improve it.
-3. Haxe Conversion: The AI helps translate the Lua logic into native Haxe code.
-4. Source Integration: I integrate the resulting code into the engine's States, classes or other source files.
-5. Testing: I compile and test the implementation, fixing problems when necessary.
-
-This workflow allows me to experiment with engine functionality and bring my ideas to life.
-
-Important limitations
-
-- AI-generated code may contain errors.
-- Some implementations require manual corrections.
-- Not every Lua function has a direct Haxe equivalent.
-- Some features may be experimental or incomplete.
-
-Shadow Crystal is a personal engine made for fun, not a general-purpose modding engine or a professional replacement for other engines.
+This is not an automatic Lua-to-Haxe compiler. Each feature requires its own adjustments, testing, and integration.
 
 A Personal Message
 
 I know some people may dislike the use of AI in this project, and that's fine.
 
-I'm just making something I enjoy, with the help of AI.
-
----
+I'm simply making something I enjoy, learning along the way, and experimenting with ideas.
 
 Main Features
 
 Custom Mod Menus
 
-One of my main development goals is allowing mods to have their own custom menus.
+A system focused on allowing mods to have their own menus and visual experiences.
 
-Rather than relying exclusively on the engine's default interfaces, I want mods to have more freedom to customize the player's experience.
+Possible customization includes:
 
-The system aims to support:
-
-- Custom main menus.
-- Mod-specific navigation.
-- Custom backgrounds and animations.
-- Individual menu layouts.
-- Custom buttons and interactions.
-- Different visual styles for each mod.
-
-My objective is to make mods feel more independent and personalized.
+- Custom menu backgrounds.
+- Different layouts and visual styles.
+- Custom navigation.
+- Buttons and interactions.
+- Mod-specific menu experiences.
 
 Camera Editor
 
-I'm developing a dedicated Camera Editor to make camera positioning and movement easier to configure.
+A camera editing system focused on giving more control over how the camera behaves during gameplay.
 
-Its intended functionality includes:
+The editor is intended to support:
 
-- Camera position adjustments.
+- Camera zoom adjustments.
+- Camera position changes.
+- Zoom transitions.
+- Position transitions.
+- Different camera movements and effects.
 - Player and opponent camera configuration.
 - Live previews.
 - Separate player and opponent preview windows.
-- Improved editing workflow.
-- Integration with chart editing.
 
-The goal is to make camera editing easier without constantly modifying source code manually.
+The goal is to make camera adjustments easier to visualize and configure while working on charts and gameplay.
 
 Chart Editor
 
-Shadow Crystal also maintains and experiments with Psych Engine's Chart Editor.
+The engine includes Psych Engine's chart editor as its foundation, with additional experimentation and improvements to its workflow.
 
-My development focus includes:
+Areas of focus include:
 
-- Better editing workflows.
-- Camera editing integration.
-- Improved navigation.
-- Mobile-friendly interaction.
+- Chart editing and navigation.
+- Integration with camera editing.
 - Separate player and opponent previews.
-
----
+- Improved interaction and usability.
+- Mobile-friendly controls.
 
 Mobile Support
 
-Android is one of my main development priorities.
+Mobile compatibility is an important development goal.
 
-I want Shadow Crystal to provide a comfortable experience on mobile devices rather than simply adapting a desktop interface.
+I'm working toward:
 
-Development goals include:
-
-- Touch-friendly menus.
-- Customizable on-screen controls.
+- Android support, particularly ARM64.
+- Touch-friendly controls.
 - Adjustable hitboxes.
-- Mobile gameplay support.
-- Improved editor navigation.
-- Screen-size adaptation.
-- Android build automation.
+- Menus adapted to smaller screens.
+- More accessible editor interactions.
+- Android builds through GitHub Actions.
 
-iOS support is also considered where the development environment allows it.
-
-Mobile Development
-
-The project targets Android ARM64 and uses GitHub Actions for automated development builds.
-
-Build availability and supported functionality depend on the current repository configuration.
-
----
+iOS support may be considered where the development environment allows it.
 
 Programming and Development
 
-Shadow Crystal is also an opportunity for me to learn and experiment with programming.
-
-My main programming languages are Lua and Haxe.
-
 Lua
 
-I use Lua for prototyping and scripting functionality such as:
+I use Lua mainly for:
 
-- Gameplay mechanics.
-- Custom events.
+- Prototyping gameplay mechanics.
+- Creating gameplay events.
 - Character behavior.
-- Camera effects.
+- Camera experiments.
 - HUD modifications.
-- Custom interactions.
+- Testing ideas before integrating them into the source.
 
 Haxe
 
 I use Haxe for native engine development, including:
 
-- States.
-- Menus.
+- States and classes.
+- Custom menus.
 - Editor systems.
-- Gameplay functionality.
-- Engine modifications.
-- Custom interfaces.
-- Native implementations of Lua prototypes.
-
-AI-Assisted Lua-to-Haxe Workflow
-
-I use Lua as a starting point for new functionality.
-
-I first write the intended behavior in Lua, then provide the script to an AI to help refine and translate it into Haxe.
-
-The resulting code is adapted and integrated into the engine's source.
-
-This is a manual, AI-assisted development workflow, not an automatic Lua-to-Haxe compiler.
-
----
+- Gameplay modifications.
+- Source-level features.
+- Custom interfaces and functionality.
 
 Development Environment
 
@@ -164,100 +114,79 @@ Haxe| 4.3.7
 Java| 17
 Android SDK| 35
 Android NDK| 29
-Primary mobile target| Android ARM64
-Build automation| GitHub Actions
+Android Architecture| ARM64
+Build System| GitHub Actions
 
-Versions and requirements may change during development.
-
----
+These versions may change as development progresses.
 
 Building
 
-For dependencies, compilation requirements and build instructions, refer to:
+For compilation requirements and build instructions, see:
 
 "Build Instructions" (docs/BUILDING.md)
 
-The project uses automated GitHub Actions workflows for development builds.
-
----
-
 Project Structure
 
+The project structure may vary depending on the branch and development stage.
+
 Shadow-Crystal-engine/
-│
 ├── Assets/
 ├── Mods/
-│
 ├── source/
 │   └── Engine source code
-│
 ├── docs/
 │   ├── img/
 │   └── BUILDING.md
-│
 ├── Project.xml
 └── README.md
 
-The directory structure may vary depending on the development branch.
-
----
-
 Project Philosophy
 
-I develop Shadow Crystal around five main ideas:
+I want Shadow Crystal Engine to be a space where I can:
 
-1. Experimentation: Explore new ways to develop an FNF engine.
-2. Learning: Improve my Lua and Haxe programming skills.
-3. Customization: Give mods more freedom over their presentation and interfaces.
-4. Accessibility: Improve the experience on mobile devices.
-5. Fun: Enjoy creating something of my own.
-
-Shadow Crystal is not intended to compete with professional engines or become a universal development framework.
-
-It's simply a personal project that grows through experimentation.
-
----
+- Experiment with new ideas.
+- Learn and improve my Lua and Haxe programming skills.
+- Customize existing engine systems.
+- Explore new editor workflows.
+- Improve mobile accessibility.
+- Have fun developing something of my own.
 
 Credits and Acknowledgements
 
-Original Friday Night Funkin'
+Friday Night Funkin'
 
-- ninjamuffin99 — Original programmer and creator.
-- PhantomArcade — Original artist and animator.
-- evilsk8r — Original artist.
-- Kawai Sprite — Original composer.
+- ninjamuffin99
+- PhantomArcade
+- evilsk8r
+- Kawai Sprite
 
-Psych Engine
+Psych Engine 1.0.4
 
-Shadow Crystal is based on Psych Engine 1.0.4.
-
-Original contributors include:
-
-- Shadow Mario — Main programmer and head of Psych Engine.
-- Riveren — Main artist and animator.
-- Crowplexus — HScript Iris, Input System and other contributions.
-- EliteMasterEric — Runtime shaders and other contributions.
-- SqirraRNG — Crash handler and Chart Editor waveform code.
-- Keoiki — Note splash animations and Latin alphabet.
-- MAJigsaw77 — Video loader library.
-- KadeDev — Chart Editor improvements.
+- Shadow Mario
+- Riveren
+- Crowplexus
+- EliteMasterEric
+- SqirraRNG
+- Keoiki
+- MAJigsaw77
+- KadeDev
 - All other Psych Engine contributors.
 
-Shadow Crystal
+Shadow Crystal Engine
 
 Hendrixfunker053 — Creator and developer.
 
-I handle the project's direction, Lua prototyping, source modifications and integration of new functionality, with assistance from AI development tools.
-
----
+I handle the project's direction, Lua prototyping, source modifications, and integration of new functionality, with assistance from AI development tools.
 
 Disclaimer
 
 Friday Night Funkin' and Psych Engine belong to their respective creators and contributors.
 
-Shadow Crystal is an unofficial fan-made project. It is not affiliated with, endorsed by or officially supported by the original Friday Night Funkin' developers.
+Shadow Crystal Engine is an unofficial fan-made project. It is not affiliated with or endorsed by the original Friday Night Funkin' developers.
 
-This project is provided for educational, experimental and entertainment purposes.
+This project is developed for educational, experimental, and entertainment purposes.
+
+---
 
 Made with Lua, Haxe and AI assistance.
 
