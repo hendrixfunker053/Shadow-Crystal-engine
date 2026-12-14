@@ -42,7 +42,7 @@ class PauseSubState extends MusicBeatSubstate
 
 		if (PlayState.chartingMode)
 		{
-			menuItemsOG.insert(2, PlayState.returnToCameraEditor ? 'Back to Camera Editor' : 'Leave Charting Mode');
+			menuItemsOG.insert(2, 'Leave Charting Mode');
 
 			var num:Int = 0;
 			if (!PlayState.instance.startingSong)
@@ -361,19 +361,13 @@ class PauseSubState extends MusicBeatSubstate
 
 				#if mobile
 				case 'Chart Editor':
-					PlayState.returnToCameraEditor = false;
 					PlayState.instance.canResync = false;
 					@:privateAccess PlayState.instance.openChartEditor();
 				#end
 
-				case 'Back to Camera Editor':
-					PlayState.instance.canResync = false;
-					@:privateAccess PlayState.instance.openChartEditor();
-
 				case "Leave Charting Mode":
 					restartSong();
 					PlayState.chartingMode = false;
-					PlayState.returnToCameraEditor = false;
 
 				case 'Skip Time':
 					if (curTime < Conductor.songPosition)
@@ -441,7 +435,6 @@ class PauseSubState extends MusicBeatSubstate
 					FlxG.sound.playMusic(Paths.music('freakyMenu'));
 					PlayState.changedDifficulty = false;
 					PlayState.chartingMode = false;
-					PlayState.returnToCameraEditor = false;
 					FlxG.camera.followLerp = 0;
 			}
 		}

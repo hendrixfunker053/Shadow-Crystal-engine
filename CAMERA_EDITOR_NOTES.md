@@ -65,3 +65,6 @@ AVISO: no se pudo compilar en el entorno donde se escribio. Si Haxe da errores, 
 - Se mantienen las FUNCIONES: paleta de comandos (Ctrl+P), menu contextual, flip/mirror/align/invert, Ctrl+rueda = snap, arrastrar la cola de un sustain.
 - Nuevo (V-Slice): ventanas movibles "Player Preview" / "Opponent Preview" (View > ... o paleta de comandos) que muestran al personaje de la cancion
   cantando las notas de su lado (con sustains) y haciendo idle en el beat.
+
+## v9
+- Botones tactiles del Camera Editor con margen de toque extra (18 px en movil) y seleccion del boton mas cercano al toque.

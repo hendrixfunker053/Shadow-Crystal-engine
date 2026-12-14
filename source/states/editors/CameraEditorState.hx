@@ -109,6 +109,11 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	static inline var MENU_H:Int = 26;
 	#end
 	static inline var MAX_ROWS:Int = 12;
+	#if mobile
+	static inline var TAP_PAD:Int = 18; // margen extra alrededor de cada boton (los dedos no son precisos)
+	#else
+	static inline var TAP_PAD:Int = 4;
+	#end
 
 	var LEFT_W:Int = 64; // barra izquierda
 	var PANEL_W:Int = 372; // panel derecho (rueda de herramientas / propiedades)
@@ -1539,30 +1544,36 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		return btn;
 	}
 
-	function tapHit(b:TapBtn, mx:Float, my:Float):Bool
+	/** Distancia al centro del boton si el toque cae dentro (con margen), o -1 si falla. */
+	function tapDist(b:TapBtn, mx:Float, my:Float):Float
 	{
-		if(!b.visible) return false;
-		if(b.hit != null) return b.hit(mx, my);
+		if(!b.visible) return -1;
+		if(b.hit != null) return b.hit(mx, my) ? 0 : -1;
+
+		var dx:Float = mx - (b.x + b.w / 2);
+		var dy:Float = my - (b.y + b.h / 2);
 		if(b.circle)
 		{
-			var dx:Float = mx - (b.x + b.w / 2);
-			var dy:Float = my - (b.y + b.h / 2);
-			return dx * dx + dy * dy <= (b.w / 2) * (b.w / 2);
+			var r:Float = b.w / 2 + TAP_PAD;
+			return (dx * dx + dy * dy <= r * r) ? Math.sqrt(dx * dx + dy * dy) : -1;
 		}
-		return mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h;
+		return (Math.abs(dx) <= b.w / 2 + TAP_PAD && Math.abs(dy) <= b.h / 2 + TAP_PAD) ? Math.sqrt(dx * dx + dy * dy) : -1;
 	}
 
-	/** Devuelve true mientras un boton propio tiene el toque (para que no se mueva la linea de tiempo / el stage). */
+	function tapHit(b:TapBtn, mx:Float, my:Float):Bool
+		return tapDist(b, mx, my) >= 0;
+
 	function updateTaps(mx:Float, my:Float, overUI:Bool):Bool
 	{
 		if(FlxG.mouse.justPressed && !overUI)
 		{
 			pressedTap = null;
-			var i:Int = tapButtons.length - 1;
-			while(i >= 0)
+			// gana el boton cuyo centro queda mas cerca del toque
+			var best:Float = 1e9;
+			for (b in tapButtons)
 			{
-				if(tapHit(tapButtons[i], mx, my)) { pressedTap = tapButtons[i]; break; }
-				i--;
+				var d:Float = tapDist(b, mx, my);
+				if(d >= 0 && d < best) { best = d; pressedTap = b; }
 			}
 			if(pressedTap != null) pressedTap.bg.alpha = 0.6;
 		}

@@ -24,7 +24,6 @@ import cutscenes.DialogueBoxPsych;
 import states.StoryMenuState;
 import states.FreeplayState;
 import states.editors.ChartingState;
-import states.editors.CameraEditorState;
 import states.editors.CharacterEditorState;
 
 import substates.PauseSubState;
@@ -190,7 +189,6 @@ class PlayState extends MusicBeatState
 	private var updateTime:Bool = true;
 	public static var changedDifficulty:Bool = false;
 	public static var chartingMode:Bool = false;
-	public static var returnToCameraEditor:Bool = false;
 
 	//Gameplay settings
 	public var healthGain:Float = 1;
@@ -2050,33 +2048,22 @@ class PlayState extends MusicBeatState
 		canResync = false;
 		FlxG.camera.followLerp = 0;
 		persistentUpdate = false;
+		chartingMode = true;
 		paused = true;
 
-		if(FlxG.sound.music != null) FlxG.sound.music.stop();
-		if(vocals != null) vocals.pause();
-		if(opponentVocals != null) opponentVocals.pause();
+		if(FlxG.sound.music != null)
+			FlxG.sound.music.stop();
+		if(vocals != null)
+			vocals.pause();
+		if(opponentVocals != null)
+			opponentVocals.pause();
 
 		#if DISCORD_ALLOWED
+		DiscordClient.changePresence("Chart Editor", null, null, true);
 		DiscordClient.resetClientID();
 		#end
 
-		if(returnToCameraEditor)
-		{
-			returnToCameraEditor = false;
-			chartingMode = false;
-			#if DISCORD_ALLOWED
-			DiscordClient.changePresence("Camera Editor", null, null, true);
-			#end
-			MusicBeatState.switchState(new CameraEditorState());
-		}
-		else
-		{
-			chartingMode = true;
-			#if DISCORD_ALLOWED
-			DiscordClient.changePresence("Chart Editor", null, null, true);
-			#end
-			MusicBeatState.switchState(new ChartingState());
-		}
+		MusicBeatState.switchState(new ChartingState());
 	}
 
 	function openCharacterEditor()
