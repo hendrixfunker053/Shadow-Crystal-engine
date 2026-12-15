@@ -4,6 +4,14 @@ package states;
 import backend.WeekData;
 import backend.Highscore;
 import backend.Song;
+import backend.vslice.VSlicePlayerRegistry;
+import backend.vslice.VSliceRegistry;
+import backend.vslice.VSlicePlayerData;
+import backend.vslice.VSliceFreeplayStyleRegistry;
+import backend.vslice.VSliceFreeplayStyleData;
+import backend.vslice.VSliceFreeplayMeta;
+import backend.vslice.VSliceAlbumRegistry;
+import backend.vslice.VSliceAlbumData;
 
 import objects.HealthIcon;
 import objects.MusicPlayer;
@@ -24,6 +32,7 @@ import flixel.FlxBasic;
 import objects.vslice.VSliceAngleMask;
 
 import openfl.utils.Assets;
+import openfl.utils.AssetType;
 import haxe.Json;
 
 #if sys
@@ -43,6 +52,16 @@ class FreeplayState extends MusicBeatState
 	var vSliceCapsules:FlxTypedGroup<VSliceSongCapsule>;
 	var vSliceTitle:FlxText;
 	var vSliceHint:FlxText;
+	var activePlayer:VSlicePlayerData;
+	var activeStyle:VSliceFreeplayStyleData;
+	var albumCover:FlxSprite;
+	var albumTitle:FlxText;
+	var albumArtists:FlxText;
+	var vsWeekTexts:Array<FlxText> = [];
+	var vsRatingTexts:Array<FlxText> = [];
+	var vsNewTags:Array<FlxText> = [];
+	var vsPixelIcons:Array<FlxSprite> = [];
+	var characterBeforeSelect:String = 'bf';
 
 	// ---- Medidas copiadas de funkin.ui.freeplay.FreeplayState (Shadow Slice) ----
 	static inline var VS_BASE_WIDTH:Float = 1280;
@@ -144,6 +163,12 @@ class FreeplayState extends MusicBeatState
 		PlayState.isStoryMode = false;
 
 		WeekData.reloadWeekFiles(false);
+		// The registry is mod-aware. Clear cached entries when returning from
+		// another mod so the new mod's player/style/album overrides take effect.
+		VSlicePlayerRegistry.clearCache();
+		VSliceFreeplayStyleRegistry.clearCache();
+		VSliceAlbumRegistry.clearCache();
+		refreshRegistryCharacterData();
 
 		#if DISCORD_ALLOWED
 		DiscordClient.changePresence("In the Menus", null);
@@ -216,6 +241,20 @@ class FreeplayState extends MusicBeatState
 
 		songs = filteredSongs;
 
+		// V-Slice player ownership rules: characters may show only their own
+		// tagged songs, or also unowned songs when showUnownedChars is enabled.
+		if (vSliceEnabled && activePlayer != null)
+		{
+			var playerId:String = activePlayer.id;
+			var showUnowned:Bool = activePlayer.showUnownedChars;
+			songs = songs.filter(function(song:SongMetadata)
+			{
+				var owner:String = song.meta.freeplayCharacter;
+				if (showUnowned) return owner == '' || owner == playerId;
+				return owner != '' && owner == playerId;
+			});
+		}
+
 		Mods.loadTopMod();
 
 		if (songs.length == 0)
@@ -231,7 +270,9 @@ class FreeplayState extends MusicBeatState
 			return;
 		}
 
-		bg = new FlxSprite().loadGraphic(Paths.image(vSliceEnabled ? vSliceBackgroundPath() : 'menuDesat'));
+		bg = new FlxSprite();
+		if (!vsLoadFreeplayBackground(bg, vSliceEnabled ? vSliceBackgroundPath() : 'menuDesat'))
+			bg.makeGraphic(1, 1, 0xFF171722);
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.setGraphicSize(FlxG.width, FlxG.height);
 		bg.updateHitbox();
@@ -239,25 +280,70 @@ class FreeplayState extends MusicBeatState
 		add(bg);
 		mobile.WideScreen.fit(bg);
 
-		// V-Slice/P-Slice backing-card art is deliberately inserted below the
+		// V-Slice/V-Slice backing-card art is deliberately inserted below the
 		// song list so Psych's existing selection / chart logic remains intact.
 		if (vSliceEnabled)
 		{
-			vSliceCard = new VSliceBackingCard(selectedCharacter);
-			insert(members.indexOf(bg) + 1, vSliceCard);
+			vSliceCard = buildVSliceBackingCard();
+			if (vSliceCard != null) insert(members.indexOf(bg) + 1, vSliceCard);
+
+			albumCover = new FlxSprite();
+			albumCover.antialiasing = ClientPrefs.data.antialiasing;
+			albumCover.visible = false;
+			add(albumCover);
+			albumTitle = new FlxText(FlxG.width - 300, FlxG.height - 72, 270, '', 18);
+			albumTitle.setFormat(Paths.font('vcr.ttf'), 18, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			albumTitle.visible = false;
+			add(albumTitle);
+			albumArtists = new FlxText(FlxG.width - 300, FlxG.height - 48, 270, '', 12);
+			albumArtists.setFormat(Paths.font('vcr.ttf'), 12, 0xFFCCCCCC, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			albumArtists.visible = false;
+			add(albumArtists);
 
 			vSliceCapsules = new FlxTypedGroup<VSliceSongCapsule>();
 			for (i in 0...songs.length)
 			{
-				var capsule = new VSliceSongCapsule(selectedCharacter == 'pico');
+				var capsule = new VSliceSongCapsule(activeStyle != null ? activeStyle.capsuleAsset : null);
 				capsule.ID = i;
 				vSliceCapsules.add(capsule);
 			}
-			insert(members.indexOf(vSliceCard) + 1, vSliceCapsules);
+			var capsuleLayer:Int = vSliceCard != null ? members.indexOf(vSliceCard) + 1 : members.indexOf(bg) + 1;
+			insert(Math.max(0, capsuleLayer), vSliceCapsules);
 		}
 
 		grpSongs = new FlxTypedGroup<Alphabet>();
 		add(grpSongs);
+
+		// V-Slice capsule metadata: the week label and difficulty rating are
+		// separate from the song title, matching the small information strip
+		// along the bottom/right edge of each capsule.
+		if (vSliceEnabled)
+		{
+			for (i in 0...songs.length)
+			{
+				var weekText = new FlxText(0, 0, 180, songs[i].meta.freeplayWeekName.toUpperCase(), 12);
+				weekText.setFormat(Paths.font('vcr.ttf'), 12, 0xFFB8B8C8, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+				weekText.borderSize = 1;
+				weekText.visible = false;
+				vsWeekTexts.push(weekText);
+				add(weekText);
+
+				var rating:String = songs[i].meta.songRating < 0 ? '' : (songs[i].meta.songRating < 10 ? '0' : '') + songs[i].meta.songRating;
+				var ratingText = new FlxText(0, 0, 42, rating, 16);
+				ratingText.setFormat(Paths.font('vcr.ttf'), 16, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+				ratingText.borderSize = 1;
+				ratingText.visible = false;
+				vsRatingTexts.push(ratingText);
+				add(ratingText);
+
+				var newTag = new FlxText(0, 0, 54, 'NEW', 13);
+				newTag.setFormat(Paths.font('vcr.ttf'), 13, 0xFFFFE36B, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+				newTag.borderSize = 1;
+				newTag.visible = false;
+				vsNewTags.push(newTag);
+				add(newTag);
+			}
+		}
 
 		for (i in 0...songs.length)
 		{
@@ -278,6 +364,9 @@ class FreeplayState extends MusicBeatState
 
 			iconArray.push(icon);
 			add(icon);
+			var pixelIcon:FlxSprite = vSliceEnabled ? createPSSongIcon(songs[i].songCharacter) : null;
+			vsPixelIcons.push(pixelIcon);
+			if (pixelIcon != null) add(pixelIcon);
 		}
 
 		WeekData.setDirectoryFromWeek();
@@ -388,11 +477,85 @@ class FreeplayState extends MusicBeatState
 		super.create();
 	}
 
+	function buildVSliceBackingCard():VSliceBackingCard
+	{
+		try
+		{
+			return new VSliceBackingCard(selectedCharacter, activePlayer != null ? activePlayer.freeplayDJ : null);
+		}
+		catch (e:Dynamic)
+		{
+			trace('Freeplay backing-card assets unavailable; using safe fallback: ' + Std.string(e));
+			return null;
+		}
+	}
+
+	function vsLoadFreeplayBackground(target:FlxSprite, preferred:String):Bool
+	{
+		var candidates:Array<String> = [];
+		if (preferred != null && preferred.length > 0) candidates.push(preferred);
+		for (candidate in ['freeplay/freeplayBGdad', 'freeplay/freeplayBGdadPico', 'menuDesat'])
+			if (!candidates.contains(candidate)) candidates.push(candidate);
+		for (candidate in candidates)
+		{
+			try
+			{
+				var graphic = Paths.image(candidate);
+				if (graphic == null) continue;
+				target.loadGraphic(graphic);
+				return true;
+			}
+			catch (e:Dynamic) trace('Freeplay background unavailable ($candidate): ' + Std.string(e));
+		}
+		return false;
+	}
+
+	function refreshRegistryCharacterData():Void
+	{
+		activePlayer = VSlicePlayerRegistry.get(selectedCharacter);
+		activeStyle = VSliceFreeplayStyleRegistry.get(activePlayer != null ? activePlayer.freeplayStyle : selectedCharacter);
+	}
+
 	function vSliceBackgroundPath():String
 	{
+		if (activeStyle != null && activeStyle.bgAsset != null && activeStyle.bgAsset.length > 0 && vsHasImage(activeStyle.bgAsset))
+			return activeStyle.bgAsset;
+
 		return selectedCharacter == 'pico'
 			? 'freeplay/freeplayBGweek1-pico'
 			: 'freeplay/freeplayBGweek1-bf';
+	}
+
+	function createPSSongIcon(characterId:String):FlxSprite
+	{
+		if (characterId == null || characterId.length == 0) return null;
+		var char:String = characterId;
+		if (StringTools.startsWith(char, 'icon-')) char = char.substr(5);
+		var asset:String = 'freeplay/icons/${char}pixel';
+		try
+		{
+			if (!Paths.fileExists('images/$asset.png', AssetType.IMAGE)) return null;
+			var icon = new FlxSprite();
+			if (Paths.fileExists('images/$asset.xml', AssetType.TEXT))
+			{
+				icon.frames = Paths.getSparrowAtlas(asset);
+				icon.animation.addByPrefix('idle', 'idle0', 10, true);
+				icon.animation.addByPrefix('confirm', 'confirm0', 10, false);
+				icon.animation.addByPrefix('confirm-hold', 'confirm-hold0', 10, true);
+				if (icon.animation.getByName('idle') != null) icon.animation.play('idle');
+			}
+			else
+				icon.loadGraphic(Paths.image(asset));
+			icon.setGraphicSize(46, 46);
+			icon.updateHitbox();
+			icon.antialiasing = false;
+			return icon;
+		}
+		catch (e:Dynamic)
+		{
+			trace('V-Slice Freeplay icon unavailable for $characterId: ' + Std.string(e));
+			return null;
+		}
 	}
 
 	function createVSliceDJ(?skipIntro:Bool = false):Void
@@ -405,40 +568,41 @@ class FreeplayState extends MusicBeatState
 		vSliceDJ = new FlxAnimate();
 		try
 		{
-			Paths.loadAnimateAtlas(vSliceDJ, selectedCharacter == 'pico'
-				? 'freeplay/freeplay-pico'
-				: 'freeplay/freeplay-boyfriend');
+			var defaultDJPath:String = selectedCharacter == 'pico' ? 'freeplay/freeplay-pico' : 'freeplay/freeplay-boyfriend';
+			var djPath:String = VSliceRegistry.getString(activePlayer != null ? activePlayer.freeplayDJ : null, 'assetPath', defaultDJPath);
+			Paths.loadAnimateAtlas(vSliceDJ, djPath);
 			// Boyfriend's player data sets useAnimatePosition=true; Pico uses
 			// the regular stage position from BaseFreeplayDJ.resetPosition().
 			// Igual que BaseFreeplayDJ.resetPosition() de Shadow Slice.
 			var djX:Float = vsCutout() * VS_DJ_POS_MULTI;
-			if (selectedCharacter == 'bf')
-			{
-				vSliceDJ.x = djX;
-				vSliceDJ.y = 0;
-			}
-			else
+			if (selectedCharacter == 'pico')
 			{
 				vSliceDJ.x = djX + 640;
 				vSliceDJ.y = 366;
+			}
+			else
+			{
+				// Custom registry players use the standard Boyfriend-card anchor
+				// unless their own animation offsets reposition the atlas.
+				vSliceDJ.x = djX;
+				vSliceDJ.y = 0;
 			}
 			vSliceDJ.scale.set(1, 1);
 			vSliceDJ.antialiasing = ClientPrefs.data.antialiasing;
 			vSliceDJ.anim.onComplete.add(function()
 			{
-				if (vSliceDJ.anim.curSymbol != null && vSliceDJ.anim.curSymbol.name == 'Intro')
+				if (vSliceDJ == null || vSliceDJ.anim.curSymbol == null) return;
+				var introPrefix:String = getPlayerDJAnimationPrefix('intro', 'Intro');
+				var currentName:String = vSliceDJ.anim.curSymbol.name.toLowerCase();
+				if (currentName == introPrefix.toLowerCase() || currentName == 'intro')
 				{
-					try vSliceDJ.anim.play('Idle', true) catch (e:Dynamic) {}
+					playVSliceDJAnimation('idle', 'Idle');
 					vSliceDJ.anim.loopType = Loop;
 					vsFinishIntro();
 				}
 			});
-			try
-			{
-				vSliceDJ.anim.play(skipIntro ? 'Idle' : 'Intro', true);
-				if (skipIntro && vSliceDJ.anim.curSymbol != null) vSliceDJ.anim.loopType = Loop;
-			}
-			catch (e:Dynamic) {}
+			playVSliceDJAnimation(skipIntro ? 'idle' : 'intro', skipIntro ? 'Idle' : 'Intro');
+			if (skipIntro && vSliceDJ.anim.curSymbol != null) vSliceDJ.anim.loopType = Loop;
 			// En Shadow Slice el DJ va justo encima del backing card y debajo de las cápsulas.
 			var djIndex:Int = vSliceCard != null ? members.indexOf(vSliceCard) : -1;
 			if (djIndex >= 0) insert(djIndex + 1, vSliceDJ);
@@ -451,6 +615,51 @@ class FreeplayState extends MusicBeatState
 			vSliceDJ.destroy();
 			vSliceDJ = null;
 			vSliceBuiltCharacter = selectedCharacter;
+		}
+	}
+
+	function getPlayerDJAnimationPrefix(logicalName:String, fallbackName:String = ''):String
+	{
+		var animations:Dynamic = activePlayer == null || activePlayer.freeplayDJ == null ? null : Reflect.field(activePlayer.freeplayDJ, 'animations');
+		if (Std.isOfType(animations, Array))
+		{
+			for (entry in (cast animations:Array<Dynamic>))
+				if (entry != null && VSliceRegistry.getString(entry, 'name').toLowerCase() == logicalName.toLowerCase())
+					return VSliceRegistry.getString(entry, 'prefix', fallbackName);
+		}
+		return fallbackName.length > 0 ? fallbackName : logicalName;
+	}
+
+	function playVSliceDJAnimation(logicalName:String, fallbackName:String):Void
+	{
+		if (vSliceDJ == null || vSliceDJ.anim == null) return;
+		var prefix:String = getPlayerDJAnimationPrefix(logicalName, fallbackName);
+		var candidates:Array<String> = [prefix, fallbackName, logicalName, logicalName.toUpperCase()];
+		var animations:Dynamic = activePlayer == null || activePlayer.freeplayDJ == null ? null : Reflect.field(activePlayer.freeplayDJ, 'animations');
+		if (Std.isOfType(animations, Array))
+		{
+			for (entry in (cast animations:Array<Dynamic>))
+			{
+				if (entry == null || VSliceRegistry.getString(entry, 'name').toLowerCase() != logicalName.toLowerCase()) continue;
+				var offsets:Dynamic = Reflect.field(entry, 'offsets');
+				if (Std.isOfType(offsets, Array))
+				{
+					var values:Array<Dynamic> = cast offsets;
+					if (values.length >= 2)
+						vSliceDJ.offset.set(Std.parseFloat(Std.string(values[0])), Std.parseFloat(Std.string(values[1])));
+				}
+				break;
+			}
+		}
+		for (candidate in candidates)
+		{
+			if (candidate == null || candidate.length == 0) continue;
+			try
+			{
+				vSliceDJ.anim.play(candidate, true);
+				return;
+			}
+			catch (e:Dynamic) {}
 		}
 	}
 
@@ -467,9 +676,9 @@ class FreeplayState extends MusicBeatState
 
 			capsule.selected = i == curSelected;
 
-			// En Shadow Slice la cápsula RANDOM ocupa el slot 0, así que la canción
-			// seleccionada queda en el slot 1.
-			var rel:Float = (i - curSelected) + 1;
+			// Este port aún no inserta el elemento RANDOM de V-Slice: la primera
+			// canción debe ocupar el primer slot y no dejar un hueco fantasma.
+			var rel:Float = (i - curSelected);
 
 			// SongMenuItem.intendedX / intendedY + offsets de changeSelection().
 			var targetX:Float = 270 + (60 * Math.sin(rel)) + (cutout * VS_SONGS_POS_MULTI) + (capsule.width * 0.125);
@@ -493,10 +702,47 @@ class FreeplayState extends MusicBeatState
 		}
 	}
 
+	function updateVSliceAlbum():Void
+	{
+		if (albumCover == null || curSelected < 0 || curSelected >= songs.length) return;
+		var albumId:String = songs[curSelected].meta.albumId;
+		var album:VSliceAlbumData = VSliceAlbumRegistry.get(albumId);
+		if (album == null || album.albumArtAsset == null || album.albumArtAsset.length == 0 || !vsHasImage(album.albumArtAsset))
+		{
+			albumCover.visible = false;
+			albumTitle.visible = false;
+			albumArtists.visible = false;
+			return;
+		}
+
+		try
+		{
+			albumCover.loadGraphic(Paths.image(album.albumArtAsset));
+			albumCover.setGraphicSize(Std.int(Math.min(210, FlxG.width * 0.16)));
+			albumCover.updateHitbox();
+			albumCover.x = FlxG.width - albumCover.width - 38;
+			albumCover.y = FlxG.height - albumCover.height - 88;
+			albumCover.angle = -4;
+			albumCover.visible = true;
+			albumTitle.text = album.name;
+			albumTitle.y = FlxG.height - 72;
+			albumTitle.visible = true;
+			albumArtists.text = album.artists.join(', ');
+			albumArtists.y = FlxG.height - 48;
+			albumArtists.visible = true;
+		}
+		catch (e:Dynamic)
+		{
+			albumCover.visible = albumTitle.visible = albumArtists.visible = false;
+			trace('Freeplay album art unavailable (' + album.albumArtAsset + '): ' + Std.string(e));
+		}
+	}
+
 	function openVSliceCharacterSelect():Void
 	{
 		if (ClientPrefs.data.oldCharacterSelect || player.playingMusic || subState != null) return;
 		if (vSliceCard != null) vSliceCard.enterCharSelect();
+		characterBeforeSelect = selectedCharacter;
 		vSliceCharSelectOpened = true;
 		if (vSliceDJ != null)
 		{
@@ -509,7 +755,9 @@ class FreeplayState extends MusicBeatState
 	function refreshVSliceCharacter():Void
 	{
 		if (!vSliceEnabled || bg == null || vSliceBuiltCharacter == selectedCharacter) return;
-		bg.loadGraphic(Paths.image(vSliceBackgroundPath()));
+		refreshRegistryCharacterData();
+		if (!vsLoadFreeplayBackground(bg, vSliceBackgroundPath()))
+			bg.makeGraphic(1, 1, 0xFF171722);
 		vsLayoutBackingImage();
 		bg.visible = true;
 
@@ -518,13 +766,17 @@ class FreeplayState extends MusicBeatState
 			remove(vSliceCard, true);
 			vSliceCard.destroy();
 		}
-		vSliceCard = new VSliceBackingCard(selectedCharacter);
-		insert(0, vSliceCard);
+		vSliceCard = buildVSliceBackingCard();
+		if (vSliceCard != null)
+		{
+			var backingIndex:Int = members.indexOf(bg);
+			insert(backingIndex >= 0 ? backingIndex + 1 : 0, vSliceCard);
+		}
 
 		if (vSliceCapsules != null)
 		{
 			for (capsule in vSliceCapsules.members)
-				if (capsule != null) capsule.reloadStyle(selectedCharacter == 'pico');
+				if (capsule != null) capsule.reloadStyle(activeStyle != null ? activeStyle.capsuleAsset : null);
 		}
 		createVSliceDJ(true);
 		new FlxTimer().start(0.65, function(_) if (vSliceCard != null) vSliceCard.introDone());
@@ -670,7 +922,7 @@ class FreeplayState extends MusicBeatState
 		}
 
 		// Puntaje de 7 dígitos con el atlas digital_numbers (45 px por dígito).
-		var numFrames:FlxAtlasFrames = vsTryAtlas('digital_numbers');
+		var numFrames:FlxAtlasFrames = vsTryAtlas(activeStyle != null ? activeStyle.numbersAsset : 'digital_numbers');
 		if (numFrames != null)
 		{
 			for (i in 0...7)
@@ -717,7 +969,8 @@ class FreeplayState extends MusicBeatState
 		diffText.visible = false;
 
 		// Flechas de dificultad.
-		var selFrames:FlxAtlasFrames = vsTryAtlas('freeplay/freeplaySelector/freeplaySelector');
+		var selectorPath:String = activeStyle != null && activeStyle.selectorAsset.length > 0 ? activeStyle.selectorAsset : 'freeplay/freeplaySelector/freeplaySelector';
+		var selFrames:FlxAtlasFrames = vsTryAtlas(selectorPath);
 		if (selFrames == null) selFrames = vsTryAtlas('freeplay/freeplaySelector');
 		if (selFrames != null)
 		{
@@ -1143,6 +1396,13 @@ class FreeplayState extends MusicBeatState
 			));
 		}
 
+		if (songs[curSelected].meta.exists && !songs[curSelected].meta.allowErectVariants)
+		{
+			if (selectedDifficulties.length == 0)
+				selectedDifficulties.push(new FreeplayDifficulty(Difficulty.getDefault(), songLowercase, songLowercase, defaultDifficulty, false));
+			return;
+		}
+
 		var erectFolders:Array<String> = [
 			songs[curSelected].songName + " erect",
 			songLowercase + " erect",
@@ -1435,6 +1695,14 @@ class FreeplayState extends MusicBeatState
 		if (vSliceCharSelectOpened)
 		{
 			vSliceCharSelectOpened = false;
+			if (characterBeforeSelect != selectedCharacter)
+			{
+				// Rebuild once so the V-Slice song ownership filter, metadata,
+				// scores and character-specific style all stay in sync.
+				FlxTransitionableState.skipNextTransIn = true;
+				new FlxTimer().start(0.01, function(_) MusicBeatState.switchState(new FreeplayState()));
+				return;
+			}
 			vSliceBuiltCharacter = '';
 			refreshVSliceCharacter();
 		}
@@ -1496,6 +1764,22 @@ class FreeplayState extends MusicBeatState
 
 		if (FlxG.sound.music.volume < 0.7)
 			FlxG.sound.music.volume += 0.5 * elapsed;
+
+		// V-Slice previews use a metadata-defined time window rather than
+		// always playing the instrumental from its first sample to the end.
+		if (player != null && player.playingMusic && FlxG.sound.music != null
+			&& curSelected >= 0 && curSelected < songs.length && songs[curSelected].meta.exists)
+		{
+			var previewStart:Float = Math.max(0, songs[curSelected].meta.freeplayPrevStart * 1000);
+			var previewEnd:Float = songs[curSelected].meta.freeplayPrevEnd * 1000;
+			if (previewEnd > previewStart && FlxG.sound.music.time >= previewEnd)
+			{
+				FlxG.sound.music.time = previewStart;
+				player.curTime = previewStart;
+				if (vocals != null && vocals.length > previewStart) vocals.time = previewStart;
+				if (opponentVocals != null && opponentVocals.length > previewStart) opponentVocals.time = previewStart;
+			}
+		}
 
 		lerpScore = Math.floor(
 			FlxMath.lerp(intendedScore, lerpScore, Math.exp(-elapsed * 24))
@@ -1778,7 +2062,10 @@ class FreeplayState extends MusicBeatState
 					instPlayingChart = previewKey;
 
 					player.playingMusic = true;
-					player.curTime = 0;
+					player.curTime = Math.max(0, songs[curSelected].meta.freeplayPrevStart * 1000);
+					FlxG.sound.music.time = player.curTime;
+					if (vocals != null && vocals.length > player.curTime) vocals.time = player.curTime;
+					if (opponentVocals != null && opponentVocals.length > player.curTime) opponentVocals.time = player.curTime;
 					player.switchPlayMusic();
 					player.pauseOrResume(true);
 				}
@@ -1803,7 +2090,7 @@ class FreeplayState extends MusicBeatState
 		else if ((controls.ACCEPT || touchAccept) && !player.playingMusic)
 		{
 			if (vSliceCard != null) vSliceCard.confirm();
-			if (vSliceDJ != null) try vSliceDJ.anim.play('Confirm', true) catch (e:Dynamic) {}
+			if (vSliceDJ != null) playVSliceDJAnimation('confirm', 'Confirm');
 			persistentUpdate = false;
 
 			try
@@ -1865,20 +2152,32 @@ class FreeplayState extends MusicBeatState
 				Paths.freeGraphicsFromMemory();
 			}
 
-			LoadingState.prepareToSong();
-			LoadingState.loadAndSwitchState(new PlayState());
+			// V-Slice applies the active FreeplayStyle's startDelay after the
+			// DJ/capsule confirmation. Keep that timing per player/style instead
+			// of forcing every profile through the same generic transition.
+			var transitionDelay:Float = vSliceEnabled && activeStyle != null
+				? Math.max(0, activeStyle.startDelay)
+				: 0;
+			var beginSongTransition = function():Void
+			{
+				LoadingState.prepareToSong();
+				LoadingState.loadAndSwitchState(new PlayState());
 
-			#if !SHOW_LOADING_SCREEN
-			FlxG.sound.music.stop();
-			#end
+				#if !SHOW_LOADING_SCREEN
+				FlxG.sound.music.stop();
+				#end
 
-			stopMusicPlay = true;
+				stopMusicPlay = true;
+				destroyFreeplayVocals();
 
-			destroyFreeplayVocals();
-
-			#if (MODS_ALLOWED && DISCORD_ALLOWED)
-			DiscordClient.loadModRPC();
-			#end
+				#if (MODS_ALLOWED && DISCORD_ALLOWED)
+				DiscordClient.loadModRPC();
+				#end
+			};
+			if (transitionDelay > 0)
+				new FlxTimer().start(transitionDelay, function(_) beginSongTransition());
+			else
+				beginSongTransition();
 		}
 		else if ((controls.RESET || touchReset) && !player.playingMusic)
 		{
@@ -2097,6 +2396,7 @@ class FreeplayState extends MusicBeatState
 
 		changeDiff(0);
 		_updateSongLastDifficulty();
+		if (vSliceEnabled) updateVSliceAlbum();
 	}
 
 	inline private function _updateSongLastDifficulty()
@@ -2127,6 +2427,16 @@ class FreeplayState extends MusicBeatState
 	var _drawDistance:Int = 4;
 	var _lastVisibles:Array<Int> = [];
 
+	function isPSSongNew(song:SongMetadata):Bool
+	{
+		if (song == null || !song.meta.exists || !song.meta.allowNewTag) return false;
+		var baseId:String = Paths.formatToSongPath(song.songName);
+		for (savedSong in Highscore.songScores.keys())
+			if (savedSong != null && savedSong.startsWith(baseId) && Highscore.songScores.get(savedSong) > 0)
+				return false;
+		return true;
+	}
+
 	public function updateTexts(elapsed:Float = 0.0)
 	{
 		lerpSelected = FlxMath.lerp(
@@ -2139,6 +2449,10 @@ class FreeplayState extends MusicBeatState
 		{
 			grpSongs.members[i].visible = grpSongs.members[i].active = false;
 			iconArray[i].visible = iconArray[i].active = false;
+			if (i < vsWeekTexts.length) vsWeekTexts[i].visible = false;
+			if (i < vsRatingTexts.length) vsRatingTexts[i].visible = false;
+			if (i < vsNewTags.length) vsNewTags[i].visible = false;
+			if (i < vsPixelIcons.length && vsPixelIcons[i] != null) vsPixelIcons[i].visible = false;
 		}
 
 		_lastVisibles = [];
@@ -2169,14 +2483,57 @@ class FreeplayState extends MusicBeatState
 				item.visible = item.active = true;
 				item.scale.set(0.55, 0.55);
 				item.alpha = i == curSelected ? 1 : 0.6;
+				if (activeStyle != null && activeStyle.capsuleTextColors.length > 0)
+				{
+					var colorIndex:Int = i == curSelected ? 0 : Math.min(1, activeStyle.capsuleTextColors.length - 1);
+					var parsedColor:Null<FlxColor> = FlxColor.fromString(activeStyle.capsuleTextColors[colorIndex]);
+					if (parsedColor != null) item.color = parsedColor;
+				}
 				item.x = capsule.x + 104;
 				item.y = capsule.y + (capsule.height * 0.5) - 17;
 
-				icon.visible = icon.active = true;
-				icon.setGraphicSize(48, 48);
-				icon.updateHitbox();
-				icon.x = capsule.x + 36;
-				icon.y = item.y - 3;
+				if (i < vsWeekTexts.length)
+				{
+					var weekInfo = vsWeekTexts[i];
+					weekInfo.x = capsule.x + 106;
+					weekInfo.y = item.y + 24;
+					weekInfo.alpha = item.alpha;
+					weekInfo.visible = songs[i].meta.freeplayWeekName.length > 0;
+				}
+				if (i < vsRatingTexts.length)
+				{
+					var ratingInfo = vsRatingTexts[i];
+					ratingInfo.x = capsule.x + capsule.width - 58;
+					ratingInfo.y = item.y + 17;
+					ratingInfo.alpha = item.alpha;
+					ratingInfo.visible = songs[i].meta.songRating >= 0;
+				}
+				if (i < vsNewTags.length)
+				{
+					var newInfo = vsNewTags[i];
+					newInfo.x = capsule.x + capsule.width - 116;
+					newInfo.y = item.y - 22;
+					newInfo.alpha = item.alpha;
+					newInfo.visible = isPSSongNew(songs[i]);
+				}
+
+				var pixelIcon:FlxSprite = i < vsPixelIcons.length ? vsPixelIcons[i] : null;
+				if (pixelIcon != null)
+				{
+					icon.visible = icon.active = false;
+					pixelIcon.visible = true;
+					pixelIcon.x = capsule.x + 34;
+					pixelIcon.y = item.y - 4;
+					pixelIcon.alpha = item.alpha;
+				}
+				else
+				{
+					icon.visible = icon.active = true;
+					icon.setGraphicSize(48, 48);
+					icon.updateHitbox();
+					icon.x = capsule.x + 36;
+					icon.y = item.y - 3;
+				}
 
 				_lastVisibles.push(i);
 				continue;
@@ -2252,6 +2609,7 @@ class SongMetadata
 	public var color:Int = -7179779;
 	public var folder:String = "";
 	public var lastDifficulty:String = null;
+	public var meta:VSliceFreeplayMeta;
 
 	public function new(
 		song:String,
@@ -2268,5 +2626,7 @@ class SongMetadata
 
 		if (this.folder == null)
 			this.folder = '';
+
+		meta = VSliceFreeplayMeta.get(song);
 	}
 }

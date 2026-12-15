@@ -4,7 +4,7 @@ import flixel.math.FlxPoint;
 import flixel.util.FlxSort;
 
 /**
- * Repeating marquee used by the official V-Slice/P-Slice Freeplay backing cards.
+ * Repeating marquee used by the official V-Slice/V-Slice Freeplay backing cards.
  * Rewritten against FlxText so it can run on Psych Engine without Funkin wrappers.
  */
 class BGScrollingText extends FlxText

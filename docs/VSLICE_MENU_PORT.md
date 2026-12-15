@@ -13,7 +13,7 @@ registry/state framework into Psych.
   atlases, Sparrow atlases and groups.
 - Character Select is a `MusicBeatSubstate` using Psych `controls`, plus the
   existing mobile `TouchInput` interface.
-- The backing cards follow the P-Slice BF/Pico card treatment: moving text
+- The backing cards follow the V-Slice BF/Pico card treatment: moving text
   strips, beat-synced glow, Pico's scrolling backdrops and the confirmation
   animations.
 - Only the original Freeplay and Character Select image directories are

@@ -88,6 +88,11 @@
 	     Freeplay / Character Select graphics used by the Psych ports. -->
 	<assets path="vslice_assets/preload/images/freeplay" rename="assets/shared/images/freeplay" />
 	<assets path="vslice_assets/preload/images/charSelect" rename="assets/shared/images/charSelect" />
+	<assets path="vslice_assets/preload/images/loading" rename="assets/shared/images/loading" />
+	<assets path="vslice_assets/preload/images/digital_numbers.png" rename="assets/shared/images/digital_numbers.png" />
+	<assets path="vslice_assets/preload/images/digital_numbers.xml" rename="assets/shared/images/digital_numbers.xml" />
+	<assets path="vslice_assets/preload/images/digital_numbers_pico.png" rename="assets/shared/images/digital_numbers_pico.png" />
+	<assets path="vslice_assets/preload/images/digital_numbers_pico.xml" rename="assets/shared/images/digital_numbers_pico.xml" />
 	<assets path="assets/shared" exclude="*.ogg" if="web"/>
 	<assets path="assets/shared" exclude="*.mp3" unless="web"/>
 	<assets path="assets/embed" exclude="*.ogg" if="web" embed="true"/>

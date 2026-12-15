@@ -3,6 +3,10 @@ import flxanimate.FlxAnimate;
 import flxanimate.data.AnimationData.Loop;
 
 import states.FreeplayState;
+import backend.vslice.VSlicePlayerRegistry;
+import backend.vslice.VSlicePlayerData;
+import openfl.utils.AssetType;
+import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.FlxSprite;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
@@ -20,7 +24,9 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 
 	var cursorX:Int = 1;
 	var cursorY:Int = 1;
-	var grid:Array<String> = [null, null, null, 'pico', 'bf', null, null, null, null];
+	var grid:Array<String> = [null, null, null, null, null, null, null, null, null];
+	var gridPlayers:Map<String, VSlicePlayerData> = new Map();	
+	var playerIcons:Array<FlxSprite> = [];	
 	var lockSprites:Array<FlxAnimate> = [];
 	var cursor:FlxSprite;
 	var cursorBlue:FlxSprite;
@@ -30,6 +36,7 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 	var character:FlxAnimate;
 	var companion:FlxAnimate;
 	var nameTag:FlxSprite;
+	var nameLabel:FlxText;	
 	var introLocked:Bool = false;
 	var closing:Bool = false;
 
@@ -42,9 +49,59 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 	{
 		super();
 		selectedCharacter = FreeplayState.selectedCharacter;
-		if (selectedCharacter != 'pico' && selectedCharacter != 'bf') selectedCharacter = 'bf';
-		cursorX = selectedCharacter == 'pico' ? -1 : 0;
-		cursorY = 0;
+		buildCharacterGrid();
+		var selectedPos:Int = grid.indexOf(selectedCharacter);
+		if (selectedPos < 0)
+		{
+			selectedPos = grid.indexOf('bf');
+			if (selectedPos < 0) selectedPos = firstAvailablePosition();
+			if (selectedPos >= 0) selectedCharacter = grid[selectedPos];
+		}
+		if (selectedPos < 0) selectedPos = 4;
+		cursorX = (selectedPos % 3) - 1;
+		cursorY = Std.int(selectedPos / 3) - 1;
+	}
+
+	function buildCharacterGrid():Void
+	{
+		var players:Array<VSlicePlayerData> = VSlicePlayerRegistry.listCharacterSelectPlayers();
+		var nextFree:Int = 0;
+		for (player in players)
+		{
+			var position:Int = player.getCharacterSelectPosition();
+			if (position < 0 || position >= 9 || grid[position] != null)
+			{
+				while (nextFree < 9 && grid[nextFree] != null) nextFree++;
+				position = nextFree;
+			}
+			if (position < 0 || position >= 9) continue;
+			grid[position] = player.id;
+			gridPlayers.set(player.id, player);
+		}
+		// Keep the two built-in entries reachable even if a third-party registry
+		// accidentally occupies their preferred slot or omits its Char Select data.
+		for (id in ['pico', 'bf'])
+		{
+			if (grid.indexOf(id) >= 0) continue;
+			var player = VSlicePlayerRegistry.get(id);
+			if (player == null) continue;
+			var slot:Int = player.getCharacterSelectPosition();
+			if (slot < 0 || slot >= 9 || grid[slot] != null)
+			{
+				slot = firstAvailablePosition();
+			}
+			if (slot >= 0)
+			{
+				grid[slot] = id;
+				gridPlayers.set(id, player);
+			}
+		}
+	}
+
+	function firstAvailablePosition():Int
+	{
+		for (i in 0...grid.length) if (grid[i] == null) return i;
+		return -1;
 	}
 
 	override public function create():Void
@@ -122,20 +179,21 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 		character.anim.onComplete.add(onCharacterAnimationFinished);
 		add(companion);
 		add(character);
-		loadSelectedCharacter(false);
 
-		// Character-grid icons use the official select assets.
-		var iconPico = new FlxSprite(baseX, baseY + cellH).loadGraphic(Paths.image('charSelect/picoIcon'));
-		iconPico.setGraphicSize(128, 128);
-		iconPico.updateHitbox();
-		add(iconPico);
-		var iconBF = new FlxSprite(baseX + cellW, baseY + cellH).loadGraphic(Paths.image('charSelect/bfIcon'));
-		iconBF.setGraphicSize(128, 128);
-		iconBF.updateHitbox();
-		add(iconBF);
+		// Character icons are driven by registry IDs instead of hardcoded slots.
 		for (slot in 0...9)
 		{
-			if (grid[slot] != null) continue;
+			var characterId:String = grid[slot];
+			if (characterId != null)
+			{
+				var icon = loadCharacterIcon(characterId, slot);
+				if (icon != null)
+				{
+					playerIcons.push(icon);
+					add(icon);
+				}
+				continue;
+			}
 			var lock = new FlxAnimate();
 			try
 			{
@@ -183,9 +241,82 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 
 		nameTag = new FlxSprite();
 		add(nameTag);
+		nameLabel = new FlxText(FlxG.width - 325, 50, 260, '', 24);
+		nameLabel.setFormat(Paths.font('vcr.ttf'), 24, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		nameLabel.visible = false;
+		add(nameLabel);
+		loadSelectedCharacter(false);
 
 		updateCursor();
 		new FlxTimer().start(0.45, function(_) introLocked = false);
+	}
+
+	function loadCharacterIcon(id:String, slot:Int):FlxSprite
+	{
+		var x:Float = baseX + (slot % 3) * cellW;
+		var y:Float = baseY + Std.int(slot / 3) * cellH;
+		var pixelPath:String = 'freeplay/icons/${id}pixel';
+		var pixelPng:String = 'images/$pixelPath.png';
+		var pixelXml:String = 'images/$pixelPath.xml';
+
+		// V-Slice's Char Select uses the same pixel icon family as its Freeplay
+		// capsules. XML-backed icons receive their idle/confirm animations.
+		try
+		{
+			if (Paths.fileExists(pixelPng, AssetType.IMAGE))
+			{
+				var icon = new FlxSprite(x, y);
+				if (Paths.fileExists(pixelXml, AssetType.TEXT))
+				{
+					icon.frames = Paths.getSparrowAtlas(pixelPath);
+					icon.animation.addByPrefix('idle', 'idle0', 10, true);
+					icon.animation.addByPrefix('confirm', 'confirm0', 10, false);
+					icon.animation.addByPrefix('confirm-hold', 'confirm-hold0', 10, true);
+					if (icon.animation.getByName('idle') != null) icon.animation.play('idle');
+				}
+				else
+					icon.loadGraphic(Paths.image(pixelPath));
+				icon.setGraphicSize(110, 110);
+				icon.updateHitbox();
+				icon.x += (cellW - icon.width) * 0.5;
+				icon.y += (cellH - icon.height) * 0.5;
+				icon.antialiasing = false;
+				return icon;
+			}
+		}
+		catch (e:Dynamic) trace('V-Slice pixel icon unavailable for $id: ' + Std.string(e));
+
+		// Character-select-specific art is preferred over the legacy Psych icon.
+		var candidates:Array<String> = ['charSelect/${id}Icon', 'freeplay/icons/$id', 'icons/icon-$id'];
+		for (asset in candidates)
+		{
+			try
+			{
+				if (!Paths.fileExists('images/$asset.png', AssetType.IMAGE)) continue;
+				var icon = new FlxSprite(x, y);
+				var graphic = Paths.image(asset);
+				if (asset.startsWith('icons/icon-') && graphic != null && graphic.width >= 2)
+				{
+					icon.loadGraphic(graphic, true, Std.int(graphic.width / 2), graphic.height);
+					icon.animation.add('idle', [0], 10, false);
+					icon.animation.add('confirm', [1], 10, false);
+					icon.animation.play('idle');
+					icon.scale.set(0.58, 0.58);
+				}
+				else
+				{
+					icon.loadGraphic(graphic);
+					icon.setGraphicSize(110, 110);
+				}
+				icon.updateHitbox();
+				icon.x += (cellW - icon.width) * 0.5;
+				icon.y += (cellH - icon.height) * 0.5;
+				icon.antialiasing = ClientPrefs.data.antialiasing;
+				return icon;
+			}
+			catch (e:Dynamic) trace('Character Select icon unavailable for $id ($asset): ' + Std.string(e));
+		}
+		return null;
 	}
 
 	function createAtlas(path:String, x:Float, y:Float, scale:Float):FlxAnimate
@@ -211,7 +342,7 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 
 	function onCharacterAnimationFinished():Void
 	{
-		if (character == null || character.anim == null) return;
+		if (character == null || character.anim == null || character.anim.curSymbol == null) return;
 		switch (character.anim.curSymbol.name)
 		{
 			case 'slidein':
@@ -235,8 +366,10 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 
 	function loadSelectedCharacter(playSlide:Bool):Void
 	{
-		var playerPath = 'charSelect/' + selectedCharacter + 'Chill';
-		var partnerPath = selectedCharacter == 'pico' ? 'charSelect/neneChill' : 'charSelect/gfChill';
+		var playerData:VSlicePlayerData = gridPlayers.get(selectedCharacter);
+		var customCharacterAsset:String = playerData == null || playerData.charSelect == null ? '' : VSliceRegistryString(playerData.charSelect, 'characterAsset');
+		var playerPath:String = customCharacterAsset.length > 0 ? customCharacterAsset : 'charSelect/' + selectedCharacter + 'Chill';
+		var partnerPath:String = playerData == null ? (selectedCharacter == 'pico' ? 'charSelect/neneChill' : 'charSelect/gfChill') : playerData.getCompanionAsset();
 		try
 		{
 			Paths.loadAnimateAtlas(character, playerPath);
@@ -264,11 +397,39 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 		}
 		catch (e:Dynamic) companion.visible = false;
 
-		nameTag.loadGraphic(Paths.image(selectedCharacter == 'pico' ? 'charSelect/picoNametag' : 'charSelect/boyfriendNametag'));
-		nameTag.x = FlxG.width - 330;
-		nameTag.y = 45;
-		nameTag.scale.set(0.77, 0.77);
-		nameTag.updateHitbox();
+		var knownTag:String = selectedCharacter == 'pico' ? 'charSelect/picoNametag' : selectedCharacter == 'bf' ? 'charSelect/boyfriendNametag' : '';
+		var customTag:String = playerData == null || playerData.charSelect == null ? '' : VSliceRegistryString(playerData.charSelect, 'nametagAsset');
+		if (customTag.length > 0) knownTag = customTag;
+		else if (knownTag.length == 0 && Paths.fileExists('images/charSelect/${selectedCharacter}Nametag.png', AssetType.IMAGE))
+			knownTag = 'charSelect/${selectedCharacter}Nametag';
+		if (nameTag != null) nameTag.visible = false;
+		if (nameLabel != null) nameLabel.visible = false;
+		if (knownTag.length > 0)
+		{
+			try
+			{
+				if (nameTag == null) return;
+				nameTag.loadGraphic(Paths.image(knownTag));
+				nameTag.x = FlxG.width - 330;
+				nameTag.y = 45;
+				nameTag.scale.set(0.77, 0.77);
+				nameTag.updateHitbox();
+				nameTag.visible = true;
+			}
+			catch (e:Dynamic) trace('Character Select nametag unavailable ($knownTag): ' + Std.string(e));
+		}
+		if (selectedCharacter != 'bf' && selectedCharacter != 'pico' && nameLabel != null)
+		{
+			nameLabel.text = playerData == null ? selectedCharacter : playerData.name;
+			nameLabel.visible = true;
+		}
+	}
+
+	function VSliceRegistryString(data:Dynamic, field:String):String
+	{
+		if (data == null) return '';
+		var value:Dynamic = Reflect.field(data, field);
+		return value == null ? '' : Std.string(value);
 	}
 
 	function updateCursor():Void

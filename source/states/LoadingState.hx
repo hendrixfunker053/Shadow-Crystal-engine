@@ -25,6 +25,7 @@ import sys.thread.Mutex;
 
 import objects.Note;
 import objects.NoteSplash;
+import objects.loading.LoadingScreenVisuals;
 
 #if HSCRIPT_ALLOWED
 import psychlua.HScript;
@@ -76,9 +77,7 @@ class LoadingState extends MusicBeatState
 
 	// NEW LOADING SCREEN (Funkin style)
 	var useOldScreen:Bool = false;
-	var runner:FlxSprite;
-	var standFill:FlxSprite;
-	var lastFillPct:Float = -1;
+	var loadingVisuals:LoadingScreenVisuals;
 
 	#if PSYCH_WATERMARKS
 	var logo:FlxSprite;
@@ -215,88 +214,20 @@ class LoadingState extends MusicBeatState
 		insert(members.indexOf(barGroup), obj);
 	}
 
-	// Picks a character using the "weight" value from each character's json
-	function pickLoadingCharacter():{id:String, data:Dynamic}
-	{
-		var pool:Array<{id:String, data:Dynamic}> = [];
-		var total:Float = 0;
-
-		for (id in ['bf', 'gf'])
-		{
-			var data:Dynamic = {offsets: [0, 0], scale: 0.38, weight: 1};
-
-			try
-			{
-				var txt:String = Paths.getTextFromFile('images/loading/characters/$id/$id.json');
-				if (txt != null) data = Json.parse(txt);
-			}
-			catch (e:Dynamic) {}
-
-			total += data.weight;
-			pool.push({id: id, data: data});
-		}
-
-		var roll:Float = FlxG.random.float(0, total);
-
-		for (c in pool)
-		{
-			roll -= c.data.weight;
-			if (roll <= 0) return c;
-		}
-
-		return pool[0];
-	}
-
 	function createNewScreen()
 	{
 		barGroup.visible = false;
-
-		var bg = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
-		bg.scale.set(FlxG.width, FlxG.height);
-		bg.updateHitbox();
-		bg.screenCenter();
-		addBehindBar(bg);
-
-		var standW:Int = Std.int(FlxG.height * 0.3375);
-		var stand = new FlxSprite().loadGraphic(Paths.image('loading/mic-stand'));
-		stand.antialiasing = ClientPrefs.data.antialiasing;
-		stand.setGraphicSize(standW);
-		stand.updateHitbox();
-		stand.color = 0xFF333333;
-		stand.x = FlxG.width - stand.width - FlxG.height * 0.065;
-		stand.y = FlxG.height * 0.852;
-		addBehindBar(stand);
-
-		standFill = new FlxSprite(stand.x, stand.y).loadGraphic(Paths.image('loading/mic-stand'));
-		standFill.antialiasing = ClientPrefs.data.antialiasing;
-		standFill.setGraphicSize(standW);
-		standFill.updateHitbox();
-		standFill.clipRect = new FlxRect(0, 0, 0, standFill.frameHeight);
-		addBehindBar(standFill);
-
-		var pick = pickLoadingCharacter();
-
-		runner = new FlxSprite();
-		runner.frames = Paths.getSparrowAtlas('loading/characters/${pick.id}/${pick.id}');
-		runner.animation.addByPrefix('run', 'run', 24, true);
-		runner.animation.play('run');
-		runner.antialiasing = ClientPrefs.data.antialiasing;
-		runner.scale.set(pick.data.scale, pick.data.scale);
-		runner.updateHitbox();
-		runner.x = stand.x + (stand.width - runner.width) / 2;
-		runner.y = stand.y - runner.height - FlxG.height * 0.012;
-		addBehindBar(runner);
+		loadingVisuals = new LoadingScreenVisuals();
+		addBehindBar(loadingVisuals);
+		loadingVisuals.setDetails('LOADING SONG...', 'Preparing game assets');
 	}
 
 	function updateNewScreen()
 	{
-		var pct:Float = FlxMath.bound(curPercent, 0, 1);
-
-		if (pct != lastFillPct)
-		{
-			lastFillPct = pct;
-			standFill.clipRect = new FlxRect(0, 0, standFill.frameWidth * pct, standFill.frameHeight);
-		}
+		if (loadingVisuals == null) return;
+		loadingVisuals.setProgress(curPercent);
+		var percent:Int = Std.int(FlxMath.bound(curPercent, 0, 1) * 100);
+		loadingVisuals.setDetails('LOADING SONG... $percent%', 'Preparing game assets');
 	}
 
 	var transitioning:Bool = false;

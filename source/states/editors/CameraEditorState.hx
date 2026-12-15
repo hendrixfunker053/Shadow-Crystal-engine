@@ -1566,7 +1566,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	function updateTaps(mx:Float, my:Float, overUI:Bool):Bool
 	{
-		if(FlxG.mouse.justPressed && !overUI)
+		if(pointerJustPressed() && !overUI)
 		{
 			pressedTap = null;
 			// gana el boton cuyo centro queda mas cerca del toque
@@ -1581,7 +1581,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		if(pressedTap == null) return false;
 
-		if(FlxG.mouse.justReleased || !FlxG.mouse.pressed)
+		if(pointerJustReleased() || !pointerPressed())
 		{
 			var b:TapBtn = pressedTap;
 			pressedTap = null;
@@ -3360,21 +3360,68 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		return (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds + '.' + (millis < 100 ? (millis < 10 ? '00' : '0') : '') + millis;
 	}
 
+	function pointerOverSprite(spr:FlxSprite):Bool
+	{
+		if (spr == null || !spr.visible) return false;
+		var px:Float = pointerX();
+		var py:Float = pointerY();
+		return px >= spr.x && px <= spr.x + spr.width && py >= spr.y && py <= spr.y + spr.height;
+	}
+
 	function mouseOverUI():Bool
 	{
-		if(mainBox != null && mainBox.visible && !mainBox.isMinimized && FlxG.mouse.overlaps(mainBox.bg, camUI)) return true;
-		if(upperBox != null && !upperBox.isMinimized && FlxG.mouse.overlaps(upperBox.bg, camUI)) return true;
-		if(mainBox != null)
-		{
-			if(mainBox.visible)
-				for (tab in mainBox.tabs)
-					if(FlxG.mouse.overlaps(tab, camUI)) return true;
-		}
+		if(mainBox != null && mainBox.visible && !mainBox.isMinimized && pointerOverSprite(mainBox.bg)) return true;
+		if(upperBox != null && !upperBox.isMinimized && pointerOverSprite(upperBox.bg)) return true;
+		if(mainBox != null && mainBox.visible)
+			for (tab in mainBox.tabs) if(pointerOverSprite(tab)) return true;
 		if(upperBox != null)
-		{
-			for (tab in upperBox.tabs)
-				if(FlxG.mouse.overlaps(tab, camUI)) return true;
-		}
+			for (tab in upperBox.tabs) if(pointerOverSprite(tab)) return true;
+		return false;
+	}
+
+	/** Single-finger touch acts as the editor pointer; mouse remains unchanged on desktop. */
+	function pointerX():Float
+	{
+		#if FLX_TOUCH
+		for (touch in FlxG.touches.list)
+			if (touch != null && (touch.pressed || touch.justPressed || touch.justReleased)) return touch.screenX;
+		#end
+		return FlxG.mouse.screenX;
+	}
+
+	function pointerY():Float
+	{
+		#if FLX_TOUCH
+		for (touch in FlxG.touches.list)
+			if (touch != null && (touch.pressed || touch.justPressed || touch.justReleased)) return touch.screenY;
+		#end
+		return FlxG.mouse.screenY;
+	}
+
+	function pointerJustPressed():Bool
+	{
+		if (FlxG.mouse.justPressed) return true;
+		#if FLX_TOUCH
+		for (touch in FlxG.touches.list) if (touch != null && touch.justPressed) return true;
+		#end
+		return false;
+	}
+
+	function pointerJustReleased():Bool
+	{
+		if (FlxG.mouse.justReleased) return true;
+		#if FLX_TOUCH
+		for (touch in FlxG.touches.list) if (touch != null && touch.justReleased) return true;
+		#end
+		return false;
+	}
+
+	function pointerPressed():Bool
+	{
+		if (FlxG.mouse.pressed) return true;
+		#if FLX_TOUCH
+		for (touch in FlxG.touches.list) if (touch != null && touch.pressed) return true;
+		#end
 		return false;
 	}
 
@@ -3388,7 +3435,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		ClientPrefs.toggleVolumeKeys(PsychUIInputText.focusOn == null);
 		uiTime += elapsed;
-		if(FlxG.mouse.pressed || FlxG.mouse.justPressed || FlxG.mouse.justReleased) lastTouchT = uiTime;
+		if(pointerPressed() || pointerJustPressed() || pointerJustReleased()) lastTouchT = uiTime;
 		#if FLX_TOUCH
 		for (t in FlxG.touches.list)
 			if(t != null && (t.pressed || t.justReleased)) lastTouchT = uiTime;
@@ -3668,8 +3715,8 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 	function handleMouse(elapsed:Float)
 	{
-		var mx:Float = FlxG.mouse.screenX;
-		var my:Float = FlxG.mouse.screenY;
+		var mx:Float = pointerX();
+		var my:Float = pointerY();
 		var overUI:Bool = mouseOverUI();
 
 		// botones propios (barra izquierda, rueda, chips...) y gestos de dos dedos
@@ -3736,14 +3783,14 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		}
 
 		// ---------- inicio de click
-		if(FlxG.mouse.justPressed && !overUI)
+		if(pointerJustPressed() && !overUI)
 		{
 			if(inStage) startStageClick(mx, my);
 			else if(inTimeline) startTimelineClick(mx, my);
 		}
 
 		// ---------- arrastre
-		if(dragMode == DRAG_MOVE && !dragCommitted && !longPressed && FlxG.mouse.pressed)
+		if(dragMode == DRAG_MOVE && !dragCommitted && !longPressed && pointerPressed())
 		{
 			// pulsacion larga sobre un evento = activar multiseleccion (como en un editor de video)
 			pressHold += elapsed;
@@ -3758,7 +3805,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		if(dragMode != DRAG_NONE)
 		{
-			if(FlxG.mouse.pressed || (rightPanning && FlxG.mouse.pressedRight)) updateDrag(mx, my);
+			if(pointerPressed() || (rightPanning && FlxG.mouse.pressedRight)) updateDrag(mx, my);
 			else endDrag();
 		}
 	}

@@ -1,6 +1,9 @@
 package states;
 
 import flixel.FlxObject;
+import flixel.FlxSprite;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
 import flixel.addons.transition.FlxTransitionableState;
 import flixel.effects.FlxFlicker;
 import flixel.addons.display.FlxBackdrop;
@@ -675,7 +678,44 @@ class MainMenuState extends MusicBeatState
 				MainMenuData.goState('StoryMenuState', function() return new StoryMenuState());
 
 			case 'freeplay':
-				MainMenuData.goState('FreeplayState', function() return new FreeplayState());
+				if (MainMenuData.overridden('FreeplayState'))
+				{
+					MainMenuData.goState('FreeplayState', function() return new FreeplayState());
+				}
+				else
+				{
+					// V-Slice-style wipe: the transition gradient travels upward
+					// before Freeplay is created, so the main menu does not pop away.
+					var wipe = new FlxSprite();
+					var gradientLoaded:Bool = false;
+					try
+					{
+						var gradient = Paths.image('freeplay/transitionGradient');
+						if (gradient != null)
+						{
+							wipe.loadGraphic(gradient);
+							wipe.scale.set(FlxG.width / Math.max(1, wipe.width), FlxG.height / Math.max(1, wipe.height));
+							wipe.updateHitbox();
+							gradientLoaded = true;
+						}
+					}
+					catch (e:Dynamic) {}
+					if (!gradientLoaded)
+					{
+						wipe.makeGraphic(1, 1, FlxColor.BLACK);
+						wipe.scale.set(FlxG.width, FlxG.height);
+						wipe.updateHitbox();
+					}
+					wipe.x = 0;
+					wipe.y = FlxG.height;
+					wipe.scrollFactor.set();
+					add(wipe);
+					persistentUpdate = false;
+					FlxTween.tween(wipe, {y: -Math.max(FlxG.height, wipe.height)}, 0.72, {
+						ease: FlxEase.quadIn,
+						onComplete: function(_) MainMenuData.goState('FreeplayState', function() return new FreeplayState())
+					});
+				}
 
 			#if MODS_ALLOWED
 			case 'mods':

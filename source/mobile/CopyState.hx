@@ -5,6 +5,7 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import lime.utils.Assets as LimeAssets;
 import states.TitleState;
+import objects.loading.LoadingScreenVisuals;
 import sys.thread.Mutex;
 import sys.thread.Thread;
 #if android
@@ -32,9 +33,7 @@ class CopyState extends FlxState
 	var nativeRunning:Bool = false;
 	#end
 
-	var bar:FlxSprite;
-	var status:FlxText;
-	var detail:FlxText;
+	var loadingVisuals:LoadingScreenVisuals;
 
 	public static function needsCopy():Bool
 	{
@@ -105,25 +104,11 @@ class CopyState extends FlxState
 
 		StorageUtil.ensureFolders();
 
-		var title:FlxText = new FlxText(0, FlxG.height * 0.34, FlxG.width, 'Preparing game files...');
-		title.setFormat(null, 32, FlxColor.WHITE, CENTER);
-		add(title);
-
-		var barBg:FlxSprite = new FlxSprite(FlxG.width * 0.15, FlxG.height * 0.5).makeGraphic(Std.int(FlxG.width * 0.7), 24, 0xFF333333);
-		add(barBg);
-
-		bar = new FlxSprite(barBg.x, barBg.y).makeGraphic(Std.int(barBg.width), 24, FlxColor.WHITE);
-		bar.origin.set(0, 0);
-		bar.scale.x = 0;
-		add(bar);
-
-		status = new FlxText(0, barBg.y + 40, FlxG.width, '');
-		status.setFormat(null, 20, 0xFFAAAAAA, CENTER);
-		add(status);
-
-		detail = new FlxText(FlxG.width * 0.1, barBg.y + 72, FlxG.width * 0.8, '');
-		detail.setFormat(null, 14, 0xFF777777, CENTER);
-		add(detail);
+		// Reuse the exact visual component used between songs. Only the labels
+		// and progress value differ while Android extracts the packaged assets.
+		loadingVisuals = new LoadingScreenVisuals();
+		add(loadingVisuals);
+		loadingVisuals.setDetails('PREPARING GAME FILES...', 'Checking installed assets');
 
 		#if android
 		stage = 'Copying from the APK';
@@ -334,9 +319,9 @@ class CopyState extends FlxState
 		var label:String = stage;
 		mutex.release();
 
-		bar.scale.x = all > 0 ? Math.min(1, done / all) : 0;
-		status.text = '$label: $done / $all' + (errors > 0 ? ' ($errors failed)' : '');
-		detail.text = file;
+		var progress:Float = all > 0 ? Math.min(1, done / all) : 0;
+		loadingVisuals.setProgress(progress);
+		loadingVisuals.setDetails('$label: $done / $all' + (errors > 0 ? ' ($errors failed)' : ''), file);
 
 		if (complete && !leaving)
 		{

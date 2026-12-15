@@ -11,7 +11,7 @@ import flixel.util.FlxAxes;
 import openfl.display.BlendMode;
 
 /**
- * Psych-native port of the V-Slice Freeplay backing card, with the P-Slice
+ * Psych-native port of the V-Slice Freeplay backing card, with the V-Slice
  * Boyfriend/Pico treatments. All textures are loaded from the vslice_assets
  * submodule through Project.xml; no source assets are copied or modified.
  */
@@ -40,7 +40,7 @@ class VSliceBackingCard extends FlxSpriteGroup
 	var bfGlowDark:FlxSprite;
 	var revealed:Bool = false;
 
-	public function new(characterId:String)
+	public function new(characterId:String, ?djData:Dynamic)
 	{
 		super();
 		this.characterId = characterId == null ? 'bf' : characterId;
@@ -101,23 +101,34 @@ class VSliceBackingCard extends FlxSpriteGroup
 			trace('V-Slice backing text atlas unavailable: ' + Std.string(e));
 		}
 
-		if (this.characterId == 'pico') initPicoCard(); else initBoyfriendCard();
+		if (this.characterId == 'pico') initPicoCard(); else initBoyfriendCard(djData);
 		add(cardGlow);
 
 		FlxTween.tween(pinkBack, {x: 0}, 0.6, {ease: FlxEase.quartOut});
 		FlxTween.tween(cardGlow, {alpha: 0}, 0.1);
 	}
 
-	function initBoyfriendCard():Void
+	function registryText(data:Dynamic, field:String, fallback:String):String
 	{
-		// Six scrolling strips mirror P-Slice's BoyfriendCard layout.
+		if (data == null) return fallback;
+		var value:Dynamic = Reflect.field(data, field);
+		return value == null || Std.string(value).length == 0 ? fallback : Std.string(value);
+	}
+
+	function initBoyfriendCard(?djData:Dynamic):Void
+	{
+		// V-Slice player metadata owns the three text lines. If a custom player
+		// omits them, retain the canonical BF backing-card copy.
+		var topLine:String = registryText(djData, 'text2', 'HOT BLOODED IN MORE WAYS THAN ONE');
+		var middleLine:String = registryText(djData, 'text1', characterId.toUpperCase());
+		var bottomLine:String = registryText(djData, 'text3', 'PROTECT YO NUTS');
 		var lines:Array<BGScrollingText> = [
-			new BGScrollingText(0, 160, 'HOT BLOODED IN MORE WAYS THAN ONE', FlxG.width, true, 43),
-			new BGScrollingText(0, 220, 'BOYFRIEND', FlxG.width * 0.5, false, 60),
-			new BGScrollingText(0, 285, 'PROTECT YO NUTS', FlxG.width, true, 43),
-			new BGScrollingText(0, 335, 'BOYFRIEND', FlxG.width * 0.5, false, 60),
-			new BGScrollingText(0, 397, 'HOT BLOODED IN MORE WAYS THAN ONE', FlxG.width, true, 43),
-			new BGScrollingText(0, 450, 'BOYFRIEND', FlxG.width * 0.5, false, 60)
+			new BGScrollingText(0, 160, topLine, FlxG.width, true, 43),
+			new BGScrollingText(0, 220, middleLine, FlxG.width * 0.5, false, 60),
+			new BGScrollingText(0, 285, bottomLine, FlxG.width, true, 43),
+			new BGScrollingText(0, 335, middleLine, FlxG.width * 0.5, false, 60),
+			new BGScrollingText(0, 397, topLine, FlxG.width, true, 43),
+			new BGScrollingText(0, 450, middleLine, FlxG.width * 0.5, false, 60)
 		];
 		for (i in 0...lines.length)
 		{
