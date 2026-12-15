@@ -7,11 +7,15 @@ import backend.Song;
 
 import objects.HealthIcon;
 import objects.MusicPlayer;
+import objects.vslice.VSliceBackingCard;
+import objects.vslice.VSliceSongCapsule;
+import substates.vslice.VSliceCharSelectSubState;
 
 import options.GameplayChangersSubstate;
 import substates.ResetScoreSubState;
 
 import flixel.math.FlxMath;
+import flixel.text.FlxTextBorderStyle;
 import flixel.util.FlxDestroyUtil;
 
 import openfl.utils.Assets;
@@ -23,6 +27,17 @@ import sys.FileSystem;
 
 class FreeplayState extends MusicBeatState
 {
+	/** Character selected by the V-Slice Character Select port. */
+	public static var selectedCharacter:String = 'bf';
+
+	var vSliceEnabled:Bool = true;
+	var vSliceCard:VSliceBackingCard;
+	var vSliceDJ:FlxAnimate;
+	var vSliceBuiltCharacter:String = '';
+	var vSliceCharSelectOpened:Bool = false;
+	var vSliceCapsules:FlxTypedGroup<VSliceSongCapsule>;
+	var vSliceTitle:FlxText;
+	var vSliceHint:FlxText;
 	var songs:Array<SongMetadata> = [];
 
 	var selector:FlxText;
@@ -89,6 +104,7 @@ class FreeplayState extends MusicBeatState
 	override function create()
 	{
 		persistentUpdate = true;
+		vSliceEnabled = !ClientPrefs.data.oldFreeplayMenu;
 		PlayState.isStoryMode = false;
 
 		WeekData.reloadWeekFiles(false);
@@ -179,11 +195,30 @@ class FreeplayState extends MusicBeatState
 			return;
 		}
 
-		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
+		bg = new FlxSprite().loadGraphic(Paths.image(vSliceEnabled ? vSliceBackgroundPath() : 'menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
-		add(bg);
+		bg.setGraphicSize(FlxG.width, FlxG.height);
+		bg.updateHitbox();
 		bg.screenCenter();
+		add(bg);
 		mobile.WideScreen.fit(bg);
+
+		// V-Slice/P-Slice backing-card art is deliberately inserted below the
+		// song list so Psych's existing selection / chart logic remains intact.
+		if (vSliceEnabled)
+		{
+			vSliceCard = new VSliceBackingCard(selectedCharacter);
+			insert(members.indexOf(bg) + 1, vSliceCard);
+
+			vSliceCapsules = new FlxTypedGroup<VSliceSongCapsule>();
+			for (i in 0...songs.length)
+			{
+				var capsule = new VSliceSongCapsule(selectedCharacter == 'pico');
+				capsule.ID = i;
+				vSliceCapsules.add(capsule);
+			}
+			insert(members.indexOf(vSliceCard) + 1, vSliceCapsules);
+		}
 
 		grpSongs = new FlxTypedGroup<Alphabet>();
 		add(grpSongs);
@@ -249,7 +284,7 @@ class FreeplayState extends MusicBeatState
 		if (curSelected >= songs.length || curSelected < 0)
 			curSelected = 0;
 
-		bg.color = songs[curSelected].color;
+		bg.color = vSliceEnabled ? FlxColor.WHITE : songs[curSelected].color;
 		intendedColor = bg.color;
 		lerpSelected = curSelected;
 
@@ -291,14 +326,153 @@ class FreeplayState extends MusicBeatState
 		player = new MusicPlayer(this);
 		add(player);
 
+		if (vSliceEnabled)
+		{
+			// V-Slice DJ and presentation-only labels.
+			createVSliceDJ();
+			vSliceTitle = new FlxText(24, 16, 400, 'FREEPLAY', 30);
+			vSliceTitle.setFormat(Paths.font('vcr.ttf'), 30, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			add(vSliceTitle);
+			vSliceHint = new FlxText(12, FlxG.height - 30, FlxG.width - 24,
+				'TAB / TAP DJ: CHANGE CHARACTER', 16);
+			vSliceHint.setFormat(Paths.font('vcr.ttf'), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			add(vSliceHint);
+
+			bottomBG.visible = false;
+			bottomText.visible = false;
+			scoreBG.visible = false;
+			scoreText.setFormat(Paths.font('vcr.ttf'), 20, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			diffText.setFormat(Paths.font('vcr.ttf'), 22, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			scoreText.y = 24;
+			diffText.y = 50;
+			positionHighscore();
+		}
+
 		#if mobile
 		createTouchButtons();
 		#end
 
 		changeSelection(0, false);
 		updateTexts();
+		if (vSliceEnabled)
+		{
+			updateVSliceCapsules();
+			new FlxTimer().start(0.65, function(_) if (vSliceCard != null) vSliceCard.introDone());
+		}
 
 		super.create();
+	}
+
+	function vSliceBackgroundPath():String
+	{
+		return selectedCharacter == 'pico'
+			? 'freeplay/freeplayBGweek1-pico'
+			: 'freeplay/freeplayBGweek1-bf';
+	}
+
+	function createVSliceDJ(?skipIntro:Bool = false):Void
+	{
+		if (vSliceDJ != null)
+		{
+			remove(vSliceDJ, true);
+			vSliceDJ.destroy();
+		}
+		vSliceDJ = new FlxAnimate();
+		try
+		{
+			Paths.loadAnimateAtlas(vSliceDJ, selectedCharacter == 'pico'
+				? 'freeplay/freeplay-pico'
+				: 'freeplay/freeplay-boyfriend');
+			// Boyfriend's player data sets useAnimatePosition=true; Pico uses
+			// the regular stage position from BaseFreeplayDJ.resetPosition().
+			if (selectedCharacter == 'bf')
+			{
+				vSliceDJ.x = (FlxG.width / 1.5) * 0.44;
+				vSliceDJ.y = 0;
+			}
+			else
+			{
+				vSliceDJ.x = ((FlxG.width / 1.5) * 0.44) + 640;
+				vSliceDJ.y = 366;
+			}
+			vSliceDJ.scale.set(1, 1);
+			vSliceDJ.antialiasing = ClientPrefs.data.antialiasing;
+			vSliceDJ.anim.onFinish.add(function(animName:String)
+			{
+				if (animName == 'Intro')
+				{
+					try vSliceDJ.anim.play('Idle', true) catch (e:Dynamic) {}
+					if (vSliceDJ.anim.curAnim != null) vSliceDJ.anim.curAnim.looped = true;
+				}
+			});
+			try
+			{
+				vSliceDJ.anim.play(skipIntro ? 'Idle' : 'Intro', true);
+				if (skipIntro && vSliceDJ.anim.curAnim != null) vSliceDJ.anim.curAnim.looped = true;
+			}
+			catch (e:Dynamic) {}
+			add(vSliceDJ);
+			vSliceBuiltCharacter = selectedCharacter;
+		}
+		catch (e:Dynamic)
+		{
+			trace('Unable to load V-Slice Freeplay DJ atlas: ' + Std.string(e));
+			vSliceDJ.destroy();
+			vSliceDJ = null;
+			vSliceBuiltCharacter = selectedCharacter;
+		}
+	}
+
+	function updateVSliceCapsules():Void
+	{
+		if (vSliceCapsules == null) return;
+		for (i in 0...vSliceCapsules.members.length)
+		{
+			var capsule = vSliceCapsules.members[i];
+			if (capsule == null) continue;
+			capsule.selected = i == curSelected;
+			capsule.visible = Math.abs(i - curSelected) <= 4;
+			capsule.x = FlxG.width * 0.245;
+			capsule.y = (FlxG.height * 0.48) + ((i - lerpSelected) * 91) - (capsule.height * 0.5);
+		}
+	}
+
+	function openVSliceCharacterSelect():Void
+	{
+		if (ClientPrefs.data.oldCharacterSelect || player.playingMusic || subState != null) return;
+		if (vSliceCard != null) vSliceCard.enterCharSelect();
+		vSliceCharSelectOpened = true;
+		if (vSliceDJ != null)
+		{
+			try vSliceDJ.anim.play('To Character Select', true) catch (e:Dynamic) {}
+		}
+		persistentUpdate = true;
+		openSubState(new VSliceCharSelectSubState());
+	}
+
+	function refreshVSliceCharacter():Void
+	{
+		if (!vSliceEnabled || bg == null || vSliceBuiltCharacter == selectedCharacter) return;
+		bg.loadGraphic(Paths.image(vSliceBackgroundPath()));
+		bg.setGraphicSize(FlxG.width, FlxG.height);
+		bg.updateHitbox();
+		bg.color = FlxColor.WHITE;
+
+		if (vSliceCard != null)
+		{
+			remove(vSliceCard, true);
+			vSliceCard.destroy();
+		}
+		vSliceCard = new VSliceBackingCard(selectedCharacter);
+		insert(1, vSliceCard);
+
+		if (vSliceCapsules != null)
+		{
+			for (capsule in vSliceCapsules.members)
+				if (capsule != null) capsule.reloadStyle(selectedCharacter == 'pico');
+		}
+		createVSliceDJ(true);
+		new FlxTimer().start(0.65, function(_) if (vSliceCard != null) vSliceCard.introDone());
 	}
 
 	// -------------------------------------------------------------------------
@@ -655,6 +829,12 @@ class FreeplayState extends MusicBeatState
 		changeSelection(0, false);
 		persistentUpdate = true;
 		super.closeSubState();
+		if (vSliceCharSelectOpened)
+		{
+			vSliceCharSelectOpened = false;
+			vSliceBuiltCharacter = '';
+			refreshVSliceCharacter();
+		}
 	}
 
 	public function addSong(
@@ -685,6 +865,18 @@ class FreeplayState extends MusicBeatState
 	{
 		if (WeekData.weeksList.length < 1)
 			return;
+
+		#if mobile
+		var tappedDJ:Bool = vSliceDJ != null && mobile.TouchInput.tappedOn(vSliceDJ, null, 20);
+		#else
+		var tappedDJ:Bool = false;
+		#end
+		if (!player.playingMusic && subState == null && (FlxG.keys.justPressed.TAB || tappedDJ))
+		{
+			openVSliceCharacterSelect();
+		}
+
+		if (vSliceCard != null && subState == null) updateVSliceCapsules();
 
 		if (FlxG.sound.music.volume < 0.7)
 			FlxG.sound.music.volume += 0.5 * elapsed;
@@ -945,6 +1137,8 @@ class FreeplayState extends MusicBeatState
 		}
 		else if ((controls.ACCEPT || touchAccept) && !player.playingMusic)
 		{
+			if (vSliceCard != null) vSliceCard.confirm();
+			if (vSliceDJ != null) try vSliceDJ.anim.play('Confirm', true) catch (e:Dynamic) {}
 			persistentUpdate = false;
 
 			try
@@ -1147,7 +1341,7 @@ class FreeplayState extends MusicBeatState
 		if (playSound)
 			FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 
-		var newColor:Int = songs[curSelected].color;
+		var newColor:Int = vSliceEnabled ? FlxColor.WHITE : songs[curSelected].color;
 
 		if (newColor != intendedColor)
 		{
@@ -1287,16 +1481,44 @@ class FreeplayState extends MusicBeatState
 			var item:Alphabet = grpSongs.members[i];
 
 			item.visible = item.active = true;
-			item.x = ((item.targetY - lerpSelected) * item.distancePerItem.x)
-				+ item.startPosition.x;
-			item.y = ((item.targetY - lerpSelected) * 1.3 * item.distancePerItem.y)
-				+ item.startPosition.y;
+			if (vSliceEnabled)
+			{
+				var capsule = vSliceCapsules != null && i < vSliceCapsules.members.length ? vSliceCapsules.members[i] : null;
+				var capsuleY:Float = (FlxG.height * 0.48) + ((i - lerpSelected) * 91);
+				item.x = FlxG.width * 0.245 + 104;
+				item.y = capsuleY - 17;
+				item.scale.set(0.55, 0.55);
+				if (capsule != null)
+				{
+					capsule.visible = Math.abs(i - lerpSelected) <= _drawDistance;
+					capsule.x = FlxG.width * 0.245;
+					capsule.y = capsuleY - (capsule.height * 0.5);
+				}
+			}
+			else
+			{
+				item.x = ((item.targetY - lerpSelected) * item.distancePerItem.x) + item.startPosition.x;
+				item.y = ((item.targetY - lerpSelected) * 1.3 * item.distancePerItem.y) + item.startPosition.y;
+			}
 
 			var icon:HealthIcon = iconArray[i];
 			icon.visible = icon.active = true;
+			if (vSliceEnabled)
+			{
+				icon.setGraphicSize(48, 48);
+				icon.updateHitbox();
+				icon.x = FlxG.width * 0.245 + 36;
+				icon.y = item.y - 3;
+			}
 
 			_lastVisibles.push(i);
 		}
+	}
+
+	override function beatHit():Void
+	{
+		super.beatHit();
+		if (vSliceCard != null) vSliceCard.beatHit(curBeat);
 	}
 
 	override function destroy():Void

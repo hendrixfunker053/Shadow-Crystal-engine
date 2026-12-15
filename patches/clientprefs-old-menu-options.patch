@@ -1,0 +1,10 @@
+diff --git a/source/backend/ClientPrefs.hx b/source/backend/ClientPrefs.hx
+--- a/source/backend/ClientPrefs.hx
++++ b/source/backend/ClientPrefs.hx
+@@
+ 	// Shadow Crystal Options (old menus toggles)
+ 	public var oldStoryMenu:Bool = false;
+ 	public var oldModsMenu:Bool = false;
++	public var oldFreeplayMenu:Bool = false;
++	public var oldCharacterSelect:Bool = false;
+ }

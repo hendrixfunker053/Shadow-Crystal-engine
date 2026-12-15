@@ -30,6 +30,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4.1.7
+        with:
+          submodules: recursive
 
       - uses: actions/setup-java@v4
         with:
@@ -158,6 +160,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4.1.7
+        with:
+          submodules: recursive
 
       - uses: krdlab/setup-haxe@master
         with:
@@ -252,6 +256,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4.1.7
+        with:
+          submodules: recursive
 
       - uses: krdlab/setup-haxe@master
         with:

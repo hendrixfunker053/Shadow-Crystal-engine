@@ -1,4 +1,3 @@
-
 <?xml version="1.0" encoding="utf-8"?>
 <project>
 	<!-- _________________________ Application Settings _________________________ -->
@@ -84,6 +83,11 @@
 
 	<!-- Assets -->
 	<assets path="assets/fonts" />
+
+	<!-- V-Slice menu art only: keep the submodule untouched and package only the
+	     Freeplay / Character Select graphics used by the Psych ports. -->
+	<assets path="vslice_assets/preload/images/freeplay" rename="assets/shared/images/freeplay" />
+	<assets path="vslice_assets/preload/images/charSelect" rename="assets/shared/images/charSelect" />
 	<assets path="assets/shared" exclude="*.ogg" if="web"/>
 	<assets path="assets/shared" exclude="*.mp3" unless="web"/>
 	<assets path="assets/embed" exclude="*.ogg" if="web" embed="true"/>
