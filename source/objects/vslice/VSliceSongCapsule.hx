@@ -4,13 +4,13 @@ package objects.vslice;
 class VSliceSongCapsule extends FlxSprite
 {
 	var picoStyle:Bool = false;
+	var baseOffsetX:Float = 0;
 	public var selected(default, set):Bool = false;
 
 	public function new(?picoStyle:Bool = false)
 	{
 		super();
 		this.picoStyle = picoStyle;
-		alpha = 0.72;
 		reloadStyle();
 	}
 
@@ -23,9 +23,12 @@ class VSliceSongCapsule extends FlxSprite
 		animation.addByPrefix('selected', 'mp3 capsule w backing0', 24, true);
 		animation.addByPrefix('unselected', 'mp3 capsule w backing NOT SELECTED', 24, true);
 		animation.play(selected ? 'selected' : 'unselected', true);
-		alpha = selected ? 1 : 0.72;
+		// Shadow Slice: la cápsula siempre es opaca (el texto es lo que se atenúa).
+		alpha = 1;
 		setGraphicSize(Std.int(FlxG.width * 0.35));
 		updateHitbox();
+		baseOffsetX = offset.x;
+		offset.x = baseOffsetX + (selected ? 0 : -5);
 	}
 
 	function set_selected(value:Bool):Bool
@@ -33,7 +36,8 @@ class VSliceSongCapsule extends FlxSprite
 		if (selected == value) return value;
 		selected = value;
 		animation.play(value ? 'selected' : 'unselected', true);
-		alpha = value ? 1 : 0.72;
+		alpha = 1;
+		offset.x = baseOffsetX + (value ? 0 : -5);
 		return value;
 	}
 }
