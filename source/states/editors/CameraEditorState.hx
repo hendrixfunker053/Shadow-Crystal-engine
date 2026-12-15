@@ -148,6 +148,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	// ---- personalizacion
 	var uiFont:String;
 	var uiTime:Float = 0;
+	var lastTouchT:Float = -10;
 	var rowMode:Int = 1; // 0 = compacto, 1 = normal, 2 = grande
 	var showLayerLabels:Bool = true;
 	var layerColors:Array<String> = ['', '', ''];
@@ -3387,6 +3388,11 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 
 		ClientPrefs.toggleVolumeKeys(PsychUIInputText.focusOn == null);
 		uiTime += elapsed;
+		if(FlxG.mouse.pressed || FlxG.mouse.justPressed || FlxG.mouse.justReleased) lastTouchT = uiTime;
+		#if FLX_TOUCH
+		for (t in FlxG.touches.list)
+			if(t != null && (t.pressed || t.justReleased)) lastTouchT = uiTime;
+		#end
 		outputAlpha = Math.max(0, outputAlpha - elapsed);
 		if(outputTxt != null) outputTxt.alpha = Math.min(1, outputAlpha);
 
@@ -3408,7 +3414,14 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		#if android
 		if(subState == null && FlxG.android.justReleased.BACK)
 		{
-			tryExit();
+			// El gesto "atras" de Android (deslizar desde el borde) llega justo despues de tocar la pantalla y NO es un Atras real:
+			// la linea de tiempo llega hasta el borde, asi que tocarla podia salir del editor. Un Atras real (boton de navegacion)
+			// llega sin ningun toque previo sobre el juego.
+			if(uiTime - lastTouchT > 0.45)
+			{
+				if(selected.length > 0 || panelForced) closePanel(); // primero se cierra el panel
+				else tryExit();
+			}
 			return;
 		}
 		#end
