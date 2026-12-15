@@ -15,7 +15,7 @@ import options.GameplayChangersSubstate;
 import substates.ResetScoreSubState;
 
 import flixel.math.FlxMath;
-import animate.FlxAnimate;
+import flxanimate.FlxAnimate;
 import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.util.FlxDestroyUtil;
 

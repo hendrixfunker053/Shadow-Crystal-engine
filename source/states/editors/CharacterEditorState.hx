@@ -1,7 +1,7 @@
 package states.editors;
 
 import flixel.graphics.FlxGraphic;
-import animate.FlxAnimate;
+import flxanimate.FlxAnimate;
 
 import flixel.util.FlxDestroyUtil;
 
