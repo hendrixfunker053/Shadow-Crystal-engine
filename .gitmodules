@@ -1,0 +1,4 @@
+[submodule "vslice_assets"]
+	path = vslice_assets
+	url = https://github.com/FunkinCrew/funkin.assets.git
+	shallow = true
