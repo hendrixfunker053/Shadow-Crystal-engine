@@ -21,6 +21,7 @@ import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.util.FlxDestroyUtil;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.FlxBasic;
+import objects.vslice.VSliceAngleMask;
 
 import openfl.utils.Assets;
 import haxe.Json;
@@ -68,6 +69,8 @@ class FreeplayState extends MusicBeatState
 	var vsDotsKey:String = '';
 	var vsDotIndex:Int = -1;
 	var vsDotsAsset:Null<Bool> = null;
+	var vsAngleMask:VSliceAngleMask;
+	var vsBlackOverlay:FlxSprite;
 	var vsHintTimer:Float = 0;
 	var vsSpamTimer:Float = 0;
 	var vsSpamming:Bool = false;
@@ -469,7 +472,7 @@ class FreeplayState extends MusicBeatState
 			var rel:Float = (i - curSelected) + 1;
 
 			// SongMenuItem.intendedX / intendedY + offsets de changeSelection().
-			var targetX:Float = 270 + (60 * Math.sin(rel)) + (cutout * VS_SONGS_POS_MULTI);
+			var targetX:Float = 270 + (60 * Math.sin(rel)) + (cutout * VS_SONGS_POS_MULTI) + (capsule.width * 0.125);
 			var targetY:Float = (rel * VS_CAPSULE_STEP) + 120;
 			if (rel < 0) targetY -= 150; // 50 de offset + 100 "for good measure"
 			else if (rel > 4) targetY += 10;
@@ -507,9 +510,7 @@ class FreeplayState extends MusicBeatState
 	{
 		if (!vSliceEnabled || bg == null || vSliceBuiltCharacter == selectedCharacter) return;
 		bg.loadGraphic(Paths.image(vSliceBackgroundPath()));
-		bg.setGraphicSize(FlxG.width, FlxG.height);
-		bg.updateHitbox();
-		bg.color = FlxColor.WHITE;
+		vsLayoutBackingImage();
 		bg.visible = true;
 
 		if (vSliceCard != null)
@@ -518,7 +519,7 @@ class FreeplayState extends MusicBeatState
 			vSliceCard.destroy();
 		}
 		vSliceCard = new VSliceBackingCard(selectedCharacter);
-		insert(1, vSliceCard);
+		insert(0, vSliceCard);
 
 		if (vSliceCapsules != null)
 		{
@@ -577,6 +578,17 @@ class FreeplayState extends MusicBeatState
 		else add(obj);
 	}
 
+	function vsLayoutBackingImage():Void
+	{
+		// backingImage = create(pinkBack.width * 0.74, 0), setGraphicSize(0, FlxG.height + 1)
+		bg.setGraphicSize(0, FlxG.height + 1);
+		bg.updateHitbox();
+		bg.x = (vSliceCard != null ? vSliceCard.pinkBack.width : FlxG.width / 1.5) * 0.74;
+		bg.y = 0;
+		bg.color = FlxColor.WHITE;
+		if (vsAngleMask != null) vsAngleMask.extraColor = FlxColor.WHITE;
+	}
+
 	function createVSliceHUD():Void
 	{
 		var cutout:Float = vsCutout();
@@ -584,8 +596,24 @@ class FreeplayState extends MusicBeatState
 
 		createVSliceDJ();
 
-		// El backing image aparece (fade desde negro) cuando termina la intro del DJ.
+		// Backing image de Shadow Slice: a la derecha del card, con máscara en ángulo.
+		vsLayoutBackingImage();
 		bg.visible = false;
+
+		vsBlackOverlay = new FlxSprite(FlxG.width).makeGraphic(Std.int(bg.width), Std.int(bg.height), FlxColor.BLACK);
+		FlxTween.tween(vsBlackOverlay, {x: bg.x}, 0.7, {ease: FlxEase.quintOut});
+
+		if (ClientPrefs.data.shaders)
+		{
+			vsAngleMask = new VSliceAngleMask();
+			bg.shader = vsAngleMask;
+			vsBlackOverlay.shader = vsAngleMask;
+		}
+
+		// Orden de Shadow Slice: DJ / dificultad < overlay negro < backing image < cápsulas.
+		remove(bg, true);
+		vsAddBelowCapsules(vsBlackOverlay);
+		vsAddBelowCapsules(bg);
 
 		bottomBG.visible = false;
 		bottomText.visible = false;
@@ -742,7 +770,18 @@ class FreeplayState extends MusicBeatState
 
 		// Backing image: fade de negro a blanco.
 		bg.visible = true;
-		FlxTween.color(bg, 0.6, 0xFF000000, 0xFFFFFFFF, {ease: FlxEase.expoOut});
+		if (vsAngleMask != null) vsAngleMask.extraColor = FlxColor.BLACK;
+		FlxTween.color(bg, 0.6, 0xFF000000, 0xFFFFFFFF, {
+			ease: FlxEase.expoOut,
+			onUpdate: function(_)
+			{
+				if (vsAngleMask != null) vsAngleMask.extraColor = bg.color;
+			},
+			onComplete: function(_)
+			{
+				if (vsBlackOverlay != null) vsBlackOverlay.visible = false;
+			}
+		});
 
 		// La dificultad entra deslizándose desde la izquierda.
 		var diffX:Float = (vsCutout() * VS_DJ_POS_MULTI) + 90;
@@ -812,6 +851,8 @@ class FreeplayState extends MusicBeatState
 			FlxTween.tween(vSliceDJ, {x: -vSliceDJ.width * 1.6}, 0.5, {ease: FlxEase.expoIn});
 
 		FlxTween.tween(bg, {x: FlxG.width * 1.5}, 0.4, {ease: FlxEase.expoIn});
+		if (vsBlackOverlay != null) FlxTween.tween(vsBlackOverlay, {x: FlxG.width * 1.5}, 0.4, {ease: FlxEase.expoIn});
+		if (vSliceCard != null) vSliceCard.disappear();
 
 		if (vSliceCapsules != null)
 		{
@@ -903,7 +944,9 @@ class FreeplayState extends MusicBeatState
 		sprite.y = 80;
 		sprite.x = targetX;
 		sprite.visible = vsIntroDone;
-		vsAddBelowCapsules(sprite);
+		var backIdx:Int = vsBlackOverlay != null ? members.indexOf(vsBlackOverlay) : -1;
+		if (backIdx >= 0) insert(backIdx, sprite);
+		else vsAddBelowCapsules(sprite);
 
 		if (change != 0 && vsIntroDone)
 		{
@@ -2125,6 +2168,7 @@ class FreeplayState extends MusicBeatState
 
 				item.visible = item.active = true;
 				item.scale.set(0.55, 0.55);
+				item.alpha = i == curSelected ? 1 : 0.6;
 				item.x = capsule.x + 104;
 				item.y = capsule.y + (capsule.height * 0.5) - 17;
 
