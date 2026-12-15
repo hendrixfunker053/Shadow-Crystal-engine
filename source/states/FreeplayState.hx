@@ -19,6 +19,7 @@ import flxanimate.FlxAnimate;
 import flxanimate.data.AnimationData.Loop;
 import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.util.FlxDestroyUtil;
+import flixel.graphics.frames.FlxAtlasFrames;
 
 import openfl.utils.Assets;
 import haxe.Json;
@@ -40,6 +41,35 @@ class FreeplayState extends MusicBeatState
 	var vSliceCapsules:FlxTypedGroup<VSliceSongCapsule>;
 	var vSliceTitle:FlxText;
 	var vSliceHint:FlxText;
+
+	// ---- Medidas copiadas de funkin.ui.freeplay.FreeplayState (Shadow Slice) ----
+	static inline var VS_BASE_WIDTH:Float = 1280;
+	static inline var VS_DJ_POS_MULTI:Float = 0.44;
+	static inline var VS_SONGS_POS_MULTI:Float = 0.75;
+	static inline var VS_CAPSULE_STEP:Float = 91; // capsule.height * 0.8 + 10
+	static final VS_DIGITS:Array<String> = ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+
+	var vsIntroDone:Bool = false;
+	var vsExiting:Bool = false;
+	var vsOverhang:FlxSprite;
+	var vsTitleBg:FlxSprite;
+	var vsHudObjs:Array<FlxSprite> = [];
+	var vsHighscoreSpr:FlxSprite;
+	var vsClearBox:FlxSprite;
+	var vsScoreNums:Array<FlxSprite> = [];
+	var vsScoreShown:Int = -1;
+	var vsCompletion:FlxText;
+	var vsDiffSprite:FlxSprite;
+	var vsDiffKey:String = null;
+	var vsDiffLeft:FlxSprite;
+	var vsDiffRight:FlxSprite;
+	var vsDots:Array<FlxSprite> = [];
+	var vsDotsKey:String = '';
+	var vsDotIndex:Int = -1;
+	var vsDotsAsset:Null<Bool> = null;
+	var vsHintTimer:Float = 0;
+	var vsSpamTimer:Float = 0;
+	var vsSpamming:Bool = false;
 	var songs:Array<SongMetadata> = [];
 
 	var selector:FlxText;
@@ -237,7 +267,7 @@ class FreeplayState extends MusicBeatState
 			Mods.currentModDirectory = songs[i].folder;
 
 			var icon:HealthIcon = new HealthIcon(songs[i].songCharacter);
-			icon.sprTracker = songText;
+			if (!vSliceEnabled) icon.sprTracker = songText;
 
 			songText.visible = songText.active = songText.isMenuItem = false;
 			icon.visible = icon.active = false;
@@ -329,26 +359,7 @@ class FreeplayState extends MusicBeatState
 		add(player);
 
 		if (vSliceEnabled)
-		{
-			// V-Slice DJ and presentation-only labels.
-			createVSliceDJ();
-			vSliceTitle = new FlxText(24, 16, 400, 'FREEPLAY', 30);
-			vSliceTitle.setFormat(Paths.font('vcr.ttf'), 30, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-			add(vSliceTitle);
-			vSliceHint = new FlxText(12, FlxG.height - 30, FlxG.width - 24,
-				'TAB / TAP DJ: CHANGE CHARACTER', 16);
-			vSliceHint.setFormat(Paths.font('vcr.ttf'), 16, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-			add(vSliceHint);
-
-			bottomBG.visible = false;
-			bottomText.visible = false;
-			scoreBG.visible = false;
-			scoreText.setFormat(Paths.font('vcr.ttf'), 20, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-			diffText.setFormat(Paths.font('vcr.ttf'), 22, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-			scoreText.y = 24;
-			diffText.y = 50;
-			positionHighscore();
-		}
+			createVSliceHUD();
 
 		#if mobile
 		createTouchButtons();
@@ -358,8 +369,16 @@ class FreeplayState extends MusicBeatState
 		updateTexts();
 		if (vSliceEnabled)
 		{
-			updateVSliceCapsules();
-			new FlxTimer().start(0.65, function(_) if (vSliceCard != null) vSliceCard.introDone());
+			// Las cápsulas entran desde la derecha (como en Shadow Slice).
+			updateVSliceCapsules(0, true);
+			for (capsule in vSliceCapsules.members)
+				if (capsule != null) capsule.x = FlxG.width + 60;
+
+			// La intro termina cuando acaba la animación 'Intro' del DJ.
+			if (vSliceDJ == null)
+				vsFinishIntro();
+			else
+				new FlxTimer().start(3.0, function(_) vsFinishIntro());
 		}
 
 		super.create();
@@ -387,14 +406,16 @@ class FreeplayState extends MusicBeatState
 				: 'freeplay/freeplay-boyfriend');
 			// Boyfriend's player data sets useAnimatePosition=true; Pico uses
 			// the regular stage position from BaseFreeplayDJ.resetPosition().
+			// Igual que BaseFreeplayDJ.resetPosition() de Shadow Slice.
+			var djX:Float = vsCutout() * VS_DJ_POS_MULTI;
 			if (selectedCharacter == 'bf')
 			{
-				vSliceDJ.x = (FlxG.width / 1.5) * 0.44;
+				vSliceDJ.x = djX;
 				vSliceDJ.y = 0;
 			}
 			else
 			{
-				vSliceDJ.x = ((FlxG.width / 1.5) * 0.44) + 640;
+				vSliceDJ.x = djX + 640;
 				vSliceDJ.y = 366;
 			}
 			vSliceDJ.scale.set(1, 1);
@@ -405,6 +426,7 @@ class FreeplayState extends MusicBeatState
 				{
 					try vSliceDJ.anim.play('Idle', true) catch (e:Dynamic) {}
 					vSliceDJ.anim.loopType = Loop;
+					vsFinishIntro();
 				}
 			});
 			try
@@ -413,7 +435,10 @@ class FreeplayState extends MusicBeatState
 				if (skipIntro && vSliceDJ.anim.curSymbol != null) vSliceDJ.anim.loopType = Loop;
 			}
 			catch (e:Dynamic) {}
-			add(vSliceDJ);
+			// En Shadow Slice el DJ va justo encima del backing card y debajo de las cápsulas.
+			var djIndex:Int = vSliceCard != null ? members.indexOf(vSliceCard) : -1;
+			if (djIndex >= 0) insert(djIndex + 1, vSliceDJ);
+			else add(vSliceDJ);
 			vSliceBuiltCharacter = selectedCharacter;
 		}
 		catch (e:Dynamic)
@@ -425,17 +450,42 @@ class FreeplayState extends MusicBeatState
 		}
 	}
 
-	function updateVSliceCapsules():Void
+	function updateVSliceCapsules(elapsed:Float = 0.0, snap:Bool = false):Void
 	{
 		if (vSliceCapsules == null) return;
+
+		var cutout:Float = vsCutout();
+
 		for (i in 0...vSliceCapsules.members.length)
 		{
 			var capsule = vSliceCapsules.members[i];
 			if (capsule == null) continue;
+
 			capsule.selected = i == curSelected;
-			capsule.visible = Math.abs(i - curSelected) <= 4;
-			capsule.x = FlxG.width * 0.245;
-			capsule.y = (FlxG.height * 0.48) + ((i - lerpSelected) * 91) - (capsule.height * 0.5);
+
+			// En Shadow Slice la cápsula RANDOM ocupa el slot 0, así que la canción
+			// seleccionada queda en el slot 1.
+			var rel:Float = (i - curSelected) + 1;
+
+			// SongMenuItem.intendedX / intendedY + offsets de changeSelection().
+			var targetX:Float = 270 + (60 * Math.sin(rel)) + (cutout * VS_SONGS_POS_MULTI);
+			var targetY:Float = (rel * VS_CAPSULE_STEP) + 120;
+			if (rel < 0) targetY -= 150; // 50 de offset + 100 "for good measure"
+			else if (rel > 4) targetY += 10;
+
+			if (snap)
+			{
+				capsule.x = targetX;
+				capsule.y = targetY;
+			}
+			else
+			{
+				// SongMenuItem.update(): x con 0.256 y y con 0.192.
+				capsule.x = vsSmooth(capsule.x, targetX, elapsed, 0.256);
+				capsule.y = vsSmooth(capsule.y, targetY, elapsed, 0.192);
+			}
+
+			capsule.visible = capsule.y > -capsule.height && capsule.y < FlxG.height + 10;
 		}
 	}
 
@@ -459,6 +509,7 @@ class FreeplayState extends MusicBeatState
 		bg.setGraphicSize(FlxG.width, FlxG.height);
 		bg.updateHitbox();
 		bg.color = FlxColor.WHITE;
+		bg.visible = true;
 
 		if (vSliceCard != null)
 		{
@@ -475,6 +526,502 @@ class FreeplayState extends MusicBeatState
 		}
 		createVSliceDJ(true);
 		new FlxTimer().start(0.65, function(_) if (vSliceCard != null) vSliceCard.introDone());
+	}
+
+	// -------------------------------------------------------------------------
+	// SHADOW SLICE: HUD, INTRO Y SALIDA (solo se usa con el menú V-Slice)
+	// -------------------------------------------------------------------------
+
+	/** Equivale a CUTOUT_WIDTH de Shadow Slice (0 en 16:9). */
+	function vsCutout():Float
+	{
+		return Math.max(0, FlxG.width - VS_BASE_WIDTH) / 1.5;
+	}
+
+	/** MathUtil.smoothLerpPrecision con precisión 1/100. */
+	function vsSmooth(current:Float, target:Float, elapsed:Float, duration:Float):Float
+	{
+		if (current == target) return target;
+		var result:Float = target + ((current - target) * Math.pow(0.01, elapsed / duration));
+		return Math.abs(result - target) < 0.01 ? target : result;
+	}
+
+	function vsTryAtlas(key:String):FlxAtlasFrames
+	{
+		try
+		{
+			var frames:FlxAtlasFrames = Paths.getSparrowAtlas(key);
+			return frames;
+		}
+		catch (e:Dynamic) {}
+
+		return null;
+	}
+
+	function vsHasImage(key:String):Bool
+	{
+		try
+		{
+			return Paths.image(key) != null;
+		}
+		catch (e:Dynamic) {}
+
+		return false;
+	}
+
+	function vsAddBelowCapsules(obj:FlxBasic):Void
+	{
+		var idx:Int = vSliceCapsules != null ? members.indexOf(vSliceCapsules) : -1;
+		if (idx >= 0) insert(idx, obj);
+		else add(obj);
+	}
+
+	function createVSliceHUD():Void
+	{
+		var cutout:Float = vsCutout();
+		var vcr:String = Paths.font('vcr.ttf');
+
+		createVSliceDJ();
+
+		// El backing image aparece (fade desde negro) cuando termina la intro del DJ.
+		bg.visible = false;
+
+		bottomBG.visible = false;
+		bottomText.visible = false;
+		scoreBG.visible = false;
+
+		// Barra negra superior ("overhang") que baja a y = -100.
+		vsOverhang = new FlxSprite().makeGraphic(FlxG.width, 164, FlxColor.BLACK);
+		vsOverhang.y = -vsOverhang.height;
+		FlxTween.tween(vsOverhang, {y: -100}, 0.3, {ease: FlxEase.quartOut});
+		add(vsOverhang);
+
+		// Título "FREEPLAY" 48 px sobre una caja negra.
+		vSliceTitle = new FlxText(8, 8, 0, 'FREEPLAY', 48);
+		vSliceTitle.setFormat(vcr, 48, FlxColor.WHITE, LEFT);
+		vSliceTitle.visible = false;
+
+		vsTitleBg = new FlxSprite().makeGraphic(Math.round(vSliceTitle.width + 16), Math.round(vSliceTitle.height + 16), FlxColor.BLACK);
+		vsTitleBg.x = vSliceTitle.x - 8;
+		vsTitleBg.visible = false;
+		add(vsTitleBg);
+		add(vSliceTitle);
+
+		// Pista de cambio de personaje: arriba al centro, gris y parpadeando.
+		vSliceHint = new FlxText(-40, 18, FlxG.width - 16, '', 32);
+		vSliceHint.setFormat(vcr, 32, 0xFF5F5F5F, CENTER);
+		#if mobile
+		vSliceHint.text = 'Tap the DJ to change characters';
+		#else
+		vSliceHint.text = 'Press [ TAB ] to change characters';
+		#end
+		vSliceHint.visible = !ClientPrefs.data.oldCharacterSelect;
+		vSliceHint.y -= 100;
+		FlxTween.tween(vSliceHint, {y: vSliceHint.y + 100}, 0.8, {ease: FlxEase.quartOut});
+		add(vSliceHint);
+
+		// Sprite "highscore" que se anima cada cierto tiempo.
+		var hsFrames:FlxAtlasFrames = vsTryAtlas('freeplay/highscore');
+		if (hsFrames != null)
+		{
+			vsHighscoreSpr = new FlxSprite(FlxG.width - 420, 70);
+			vsHighscoreSpr.frames = hsFrames;
+			vsHighscoreSpr.animation.addByPrefix('highscore', 'highscore small instance 1', 24, false);
+			vsHighscoreSpr.antialiasing = ClientPrefs.data.antialiasing;
+			vsHighscoreSpr.visible = false;
+			add(vsHighscoreSpr);
+			vsHudObjs.push(vsHighscoreSpr);
+
+			new FlxTimer().start(FlxG.random.float(12, 50), function(tmr:FlxTimer)
+			{
+				if (vsHighscoreSpr != null && vsHighscoreSpr.visible)
+					vsHighscoreSpr.animation.play('highscore');
+				tmr.time = FlxG.random.float(20, 60);
+			}, 0);
+		}
+
+		// Puntaje de 7 dígitos con el atlas digital_numbers (45 px por dígito).
+		var numFrames:FlxAtlasFrames = vsTryAtlas('digital_numbers');
+		if (numFrames != null)
+		{
+			for (i in 0...7)
+			{
+				var n:FlxSprite = new FlxSprite(FlxG.width - 353 + (45 * i), 60);
+				n.frames = numFrames;
+				for (d in 0...10)
+					n.animation.addByPrefix(VS_DIGITS[d], VS_DIGITS[d] + ' DIGITAL', 24, false);
+				n.animation.play('ZERO', true);
+				n.setGraphicSize(Std.int(n.width * 0.4));
+				n.updateHitbox();
+				n.antialiasing = ClientPrefs.data.antialiasing;
+				n.visible = false;
+				add(n);
+				vsScoreNums.push(n);
+				vsHudObjs.push(n);
+			}
+		}
+
+		// Si falta el atlas de números, se usa el texto de siempre en la misma posición.
+		scoreText.setFormat(vcr, 48, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		scoreText.setPosition(FlxG.width - 353, 60);
+		scoreText.visible = false;
+
+		// Caja de "clear" + porcentaje.
+		if (vsHasImage('freeplay/clearBox'))
+		{
+			vsClearBox = new FlxSprite(FlxG.width - 115, 65).loadGraphic(Paths.image('freeplay/clearBox'));
+			vsClearBox.antialiasing = ClientPrefs.data.antialiasing;
+			vsClearBox.visible = false;
+			add(vsClearBox);
+			vsHudObjs.push(vsClearBox);
+		}
+
+		vsCompletion = new FlxText(FlxG.width - 95, 82, 0, '0', 40);
+		vsCompletion.setFormat(vcr, 40, FlxColor.WHITE, LEFT);
+		vsCompletion.visible = false;
+		add(vsCompletion);
+		vsHudObjs.push(vsCompletion);
+
+		// Texto de dificultad (solo si no existe el sprite freeplay/freeplay<dificultad>).
+		diffText.setFormat(vcr, 40, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		diffText.setPosition((cutout * VS_DJ_POS_MULTI) + 90, 80);
+		diffText.visible = false;
+
+		// Flechas de dificultad.
+		var selFrames:FlxAtlasFrames = vsTryAtlas('freeplay/freeplaySelector/freeplaySelector');
+		if (selFrames == null) selFrames = vsTryAtlas('freeplay/freeplaySelector');
+		if (selFrames != null)
+		{
+			vsDiffLeft = vsMakeSelector(selFrames, (cutout * VS_DJ_POS_MULTI) + 20, false);
+			vsDiffRight = vsMakeSelector(selFrames, (cutout * VS_DJ_POS_MULTI) + 325, true);
+		}
+	}
+
+	function vsMakeSelector(frames:FlxAtlasFrames, x:Float, flipped:Bool):FlxSprite
+	{
+		var spr:FlxSprite = new FlxSprite(x, 70);
+		spr.frames = frames;
+		spr.animation.addByPrefix('shine', 'arrow pointer loop', 24);
+		spr.animation.play('shine');
+		spr.flipX = flipped;
+		spr.antialiasing = ClientPrefs.data.antialiasing;
+		spr.visible = false;
+		add(spr);
+		vsHudObjs.push(spr);
+		return spr;
+	}
+
+	function vsPressSelector(spr:FlxSprite):Void
+	{
+		if (spr == null || !vsIntroDone) return;
+
+		spr.offset.y -= 5;
+		spr.scale.set(0.5, 0.5);
+
+		new FlxTimer().start(2 / 24, function(_)
+		{
+			spr.scale.set(1, 1);
+			spr.updateHitbox();
+		});
+	}
+
+	function vsTapHit(spr:FlxSprite, x:Float, y:Float):Bool
+	{
+		return spr != null
+			&& x >= spr.x - 30 && x <= spr.x + spr.width + 30
+			&& y >= spr.y - 30 && y <= spr.y + spr.height + 60;
+	}
+
+	function vsFinishIntro():Void
+	{
+		if (vsIntroDone || !vSliceEnabled) return;
+		vsIntroDone = true;
+
+		if (vSliceCard != null) vSliceCard.introDone();
+
+		// Backing image: fade de negro a blanco.
+		bg.visible = true;
+		FlxTween.color(bg, 0.6, 0xFF000000, 0xFFFFFFFF, {ease: FlxEase.expoOut});
+
+		// La dificultad entra deslizándose desde la izquierda.
+		var diffX:Float = (vsCutout() * VS_DJ_POS_MULTI) + 90;
+		if (vsDiffSprite != null)
+		{
+			vsDiffSprite.visible = true;
+			vsDiffSprite.x = -300;
+			FlxTween.tween(vsDiffSprite, {x: diffX}, 0.6, {ease: FlxEase.quartOut});
+		}
+		else
+		{
+			diffText.visible = true;
+		}
+
+		if (vsDiffLeft != null) vsDiffLeft.visible = true;
+		if (vsDiffRight != null) vsDiffRight.visible = true;
+
+		for (dot in vsDots)
+		{
+			dot.alpha = 0;
+			FlxTween.tween(dot, {alpha: 1}, 0.5, {ease: FlxEase.quartOut});
+		}
+
+		// El resto del HUD aparece 1 frame (a 24 fps) después.
+		new FlxTimer().start(1 / 24, function(_)
+		{
+			for (obj in vsHudObjs)
+				if (obj != null && obj != vsDiffLeft && obj != vsDiffRight) obj.visible = true;
+
+			vSliceTitle.visible = true;
+			vsTitleBg.visible = true;
+
+			if (vsScoreNums.length == 0) scoreText.visible = true;
+		});
+	}
+
+	function vsExit():Void
+	{
+		vsExiting = true;
+		persistentUpdate = false;
+
+		FlxTween.globalManager.clear();
+		FlxTimer.globalManager.clear();
+
+		FlxG.sound.play(Paths.sound('cancelMenu'));
+
+		// Mismos movimientos / velocidades que exitMovers de Shadow Slice.
+		var up:Array<FlxSprite> = [vsOverhang, vSliceTitle, vsTitleBg, vSliceHint];
+		for (o in up)
+			if (o != null) FlxTween.tween(o, {y: -164}, 0.2, {ease: FlxEase.expoIn});
+
+		var left:Array<FlxSprite> = [vsDiffSprite, diffText].concat(vsDots);
+		for (o in left)
+			if (o != null) FlxTween.tween(o, {x: -300}, 0.25, {ease: FlxEase.expoIn});
+
+		for (o in [vsDiffLeft, vsDiffRight])
+			if (o != null) FlxTween.tween(o, {x: -o.width * 2}, 0.26, {ease: FlxEase.expoIn});
+
+		var right:Array<FlxSprite> = [vsHighscoreSpr, vsClearBox, scoreText].concat(vsScoreNums);
+		for (o in right)
+			if (o != null) FlxTween.tween(o, {x: FlxG.width}, 0.3, {ease: FlxEase.expoIn});
+
+		if (vsCompletion != null)
+			FlxTween.tween(vsCompletion, {x: FlxG.width * 1.05}, 0.315, {ease: FlxEase.expoIn});
+
+		if (vSliceDJ != null)
+			FlxTween.tween(vSliceDJ, {x: -vSliceDJ.width * 1.6}, 0.5, {ease: FlxEase.expoIn});
+
+		FlxTween.tween(bg, {x: FlxG.width * 1.5}, 0.4, {ease: FlxEase.expoIn});
+
+		if (vSliceCapsules != null)
+		{
+			for (capsule in vSliceCapsules.members)
+				if (capsule != null) FlxTween.tween(capsule, {x: FlxG.width + 100}, 0.35, {ease: FlxEase.expoIn});
+		}
+
+		#if mobile
+		if (backButton != null) FlxTween.tween(backButton, {x: FlxG.width + 300}, 0.45, {ease: FlxEase.expoIn});
+		#end
+
+		new FlxTimer().start(0.5, function(_)
+		{
+			FlxTransitionableState.skipNextTransIn = true;
+			FlxTransitionableState.skipNextTransOut = true;
+			MusicBeatState.switchState(new MainMenuState());
+		});
+	}
+
+	function vsBuildDifficultySprite(id:String):FlxSprite
+	{
+		// Igual que DifficultySprite: se van quitando sufijos ("-pico") hasta encontrar el asset.
+		var assetId:String = id;
+		while (!vsHasImage('freeplay/freeplay' + assetId))
+		{
+			var parts:Array<String> = assetId.split('-');
+			parts.pop();
+			if (parts.length == 0) return null;
+			assetId = parts.join('-');
+		}
+
+		var spr:FlxSprite = new FlxSprite();
+		var atlas:FlxAtlasFrames = vsTryAtlas('freeplay/freeplay' + assetId);
+
+		if (atlas != null)
+		{
+			spr.frames = atlas;
+			spr.animation.addByPrefix('idle', 'idle0', 24, true);
+			if (ClientPrefs.data.flashing) spr.animation.play('idle');
+		}
+		else
+		{
+			spr.loadGraphic(Paths.image('freeplay/freeplay' + assetId));
+		}
+
+		return spr;
+	}
+
+	function updateVSliceDifficulty(change:Int):Void
+	{
+		if (selectedDifficulties == null || selectedDifficulties.length == 0) return;
+
+		var key:String = getSelectedDifficulty().name.toLowerCase();
+		if (key == vsDiffKey) return;
+
+		var cutout:Float = vsCutout();
+		var targetX:Float = (cutout * VS_DJ_POS_MULTI) + 90;
+		var previous:FlxSprite = vsDiffSprite;
+
+		vsDiffKey = key;
+		vsDiffSprite = vsBuildDifficultySprite(key);
+
+		if (previous != null)
+		{
+			if (change != 0 && vsIntroDone)
+			{
+				FlxTween.tween(previous, {x: (change > 0 ? -320 : 500) + (cutout * VS_DJ_POS_MULTI)}, 0.2, {
+					ease: FlxEase.circInOut,
+					onComplete: function(_)
+					{
+						remove(previous, true);
+						previous.destroy();
+					}
+				});
+			}
+			else
+			{
+				remove(previous, true);
+				previous.destroy();
+			}
+		}
+
+		// Sin sprite de dificultad se usa el texto.
+		diffText.visible = vsIntroDone && vsDiffSprite == null;
+		if (vsDiffSprite == null) return;
+
+		var sprite:FlxSprite = vsDiffSprite;
+		sprite.antialiasing = ClientPrefs.data.antialiasing;
+		sprite.y = 80;
+		sprite.x = targetX;
+		sprite.visible = vsIntroDone;
+		vsAddBelowCapsules(sprite);
+
+		if (change != 0 && vsIntroDone)
+		{
+			sprite.x = (change > 0 ? 500 : -320) + (cutout * VS_DJ_POS_MULTI);
+			FlxTween.tween(sprite, {x: targetX}, 0.2, {ease: FlxEase.circInOut});
+			sprite.alpha = 0.5;
+			new FlxTimer().start(1 / 24, function(_) sprite.alpha = 1);
+		}
+	}
+
+	function refreshVSliceDots():Void
+	{
+		if (vsDotsAsset == null) vsDotsAsset = vsHasImage('freeplay/seperator');
+		if (selectedDifficulties == null || !vsDotsAsset) return;
+
+		var prevIndex:Int = vsDotIndex;
+		vsDotIndex = curDifficulty;
+
+		var key:String = '';
+		for (d in selectedDifficulties) key += d.name + '|';
+
+		var rebuilt:Bool = key != vsDotsKey;
+		if (rebuilt)
+		{
+			for (dot in vsDots)
+			{
+				remove(dot, true);
+				dot.destroy();
+			}
+
+			vsDots = [];
+			vsDotsKey = key;
+
+			for (i in 0...selectedDifficulties.length)
+			{
+				var dot:FlxSprite = new FlxSprite().loadGraphic(Paths.image('freeplay/seperator'));
+				dot.antialiasing = ClientPrefs.data.antialiasing;
+				dot.alpha = vsIntroDone ? 1 : 0;
+				vsDots.push(dot);
+				add(dot);
+			}
+		}
+
+		// Posiciones de refreshDots() en Shadow Slice (amount = 5, 30 px entre puntos).
+		var count:Int = vsDots.length;
+		var distance:Float = 30;
+		var groupX:Float = 260 - (14.7 * ((count > 8 ? 8 : count) - 1));
+		var shiftAmt:Float = (distance * 5) / 2;
+		var curDot:Int = 0;
+		var curRow:Int = 0;
+
+		for (i in 0...count)
+		{
+			var dot:FlxSprite = vsDots[i];
+
+			dot.x = (vsCutout() * VS_DJ_POS_MULTI) + ((groupX + (distance * curDot)) - shiftAmt);
+			dot.y = 170 + (distance * curRow);
+
+			curDot++;
+			if (curDot >= 8)
+			{
+				curDot = 0;
+				curRow++;
+			}
+
+			var diffName:String = selectedDifficulties[i].name.toLowerCase();
+			var erect:Bool = diffName == 'erect' || diffName == 'nightmare';
+			var selectedColor:Int = erect ? 0xFFC28AFF : 0xFFFAFAFA;
+			var idleColor:Int = erect ? 0xFF34296A : 0xFF484848;
+
+			FlxTween.cancelTweensOf(dot, ['color']);
+
+			if (i == curDifficulty)
+				dot.color = selectedColor;
+			else if (!rebuilt && i == prevIndex)
+				FlxTween.color(dot, 0.5, selectedColor, idleColor, {ease: FlxEase.quartOut});
+			else
+				dot.color = idleColor;
+		}
+	}
+
+	function updateVSliceScore():Void
+	{
+		if (vsScoreNums.length > 0)
+			setVSliceScore(Std.int(lerpScore));
+		else
+			scoreText.text = StringTools.lpad(Std.string(Std.int(lerpScore)), '0', 7);
+
+		if (vsCompletion != null)
+		{
+			var pct:Int = Std.int(Math.max(0, Math.min(100, Math.floor(lerpRating * 100))));
+			vsCompletion.text = Std.string(pct);
+
+			// Mismo alineado a la derecha que txtCompletion.
+			var shift:Float = pct >= 100 ? 10 : (pct < 10 ? -24 : 0);
+			vsCompletion.x = FlxG.width - 95 - shift;
+		}
+	}
+
+	function setVSliceScore(value:Int):Void
+	{
+		if (value == vsScoreShown) return;
+		vsScoreShown = value;
+
+		var v:Int = Std.int(Math.min(Math.max(value, 0), 9999999));
+
+		for (i in 0...vsScoreNums.length)
+		{
+			var digit:Int = Std.int(v / Math.pow(10, vsScoreNums.length - 1 - i)) % 10;
+			var n:FlxSprite = vsScoreNums[i];
+
+			n.animation.play(VS_DIGITS[digit], true, false, 0);
+			n.updateHitbox();
+
+			if (digit == 1)
+				n.offset.x -= 15;
+			else if (digit != 4 && digit != 5 && digit != 7 && digit != 9)
+				n.centerOffsets(false);
+		}
 	}
 
 	// -------------------------------------------------------------------------
@@ -790,7 +1337,17 @@ class FreeplayState extends MusicBeatState
 		var tapX:Float = mobile.TouchInput.tapX;
 		var tapY:Float = mobile.TouchInput.tapY;
 
-		if (tapX >= scoreText.x - 6 && tapY <= scoreBG.y + scoreBG.height)
+		if (vSliceEnabled && vsDiffLeft != null)
+		{
+			// Flechas de dificultad de Shadow Slice.
+			if (vsTapHit(vsDiffLeft, tapX, tapY) || vsTapHit(vsDiffRight, tapX, tapY))
+			{
+				changeDiff(vsTapHit(vsDiffLeft, tapX, tapY) ? -1 : 1);
+				_updateSongLastDifficulty();
+				return;
+			}
+		}
+		else if (tapX >= scoreText.x - 6 && tapY <= scoreBG.y + scoreBG.height)
 		{
 			changeDiff(tapX < diffText.x + diffText.width / 2 ? -1 : 1);
 			_updateSongLastDifficulty();
@@ -868,6 +1425,13 @@ class FreeplayState extends MusicBeatState
 		if (WeekData.weeksList.length < 1)
 			return;
 
+		if (vsExiting)
+		{
+			updateTexts(elapsed);
+			super.update(elapsed);
+			return;
+		}
+
 		#if mobile
 		var tappedDJ:Bool = vSliceDJ != null && mobile.TouchInput.tappedOn(vSliceDJ, null, 20);
 		#else
@@ -878,7 +1442,13 @@ class FreeplayState extends MusicBeatState
 			openVSliceCharacterSelect();
 		}
 
-		if (vSliceCard != null && subState == null) updateVSliceCapsules();
+		if (vSliceCard != null && subState == null) updateVSliceCapsules(elapsed);
+
+		if (vSliceEnabled && vSliceHint != null)
+		{
+			vsHintTimer += elapsed * 2;
+			vSliceHint.alpha = FlxMath.lerp(0.3, 0.9, (Math.sin(vsHintTimer) + 1) / 2);
+		}
 
 		if (FlxG.sound.music.volume < 0.7)
 			FlxG.sound.music.volume += 0.5 * elapsed;
@@ -920,13 +1490,20 @@ class FreeplayState extends MusicBeatState
 
 		if (!player.playingMusic)
 		{
-			scoreText.text = Language.getPhrase(
-				'personal_best',
-				'PERSONAL BEST: {1} ({2}%)',
-				[lerpScore, ratingSplit.join('.')]
-			);
+			if (vSliceEnabled)
+			{
+				updateVSliceScore();
+			}
+			else
+			{
+				scoreText.text = Language.getPhrase(
+					'personal_best',
+					'PERSONAL BEST: {1} ({2}%)',
+					[lerpScore, ratingSplit.join('.')]
+				);
 
-			positionHighscore();
+				positionHighscore();
+			}
 
 			if (songs.length > 1)
 			{
@@ -943,30 +1520,68 @@ class FreeplayState extends MusicBeatState
 					holdTime = 0;
 				}
 
-				if (controls.UI_UP_P)
+				if (vSliceEnabled)
 				{
-					changeSelection(-shiftMult);
-					holdTime = 0;
-				}
+					// Teclas mantenidas: mismos tiempos que Shadow Slice (0.9 s y luego cada 0.07 s).
+					var upHeld:Bool = controls.UI_UP;
+					var downHeld:Bool = controls.UI_DOWN;
 
-				if (controls.UI_DOWN_P)
-				{
-					changeSelection(shiftMult);
-					holdTime = 0;
-				}
-
-				if (controls.UI_DOWN || controls.UI_UP)
-				{
-					var checkLastHold:Int = Math.floor((holdTime - 0.5) * 10);
-					holdTime += elapsed;
-					var checkNewHold:Int = Math.floor((holdTime - 0.5) * 10);
-
-					if (holdTime > 0.5 && checkNewHold - checkLastHold > 0)
+					if (upHeld || downHeld)
 					{
-						changeSelection(
-							(checkNewHold - checkLastHold)
-							* (controls.UI_UP ? -shiftMult : shiftMult)
-						);
+						var dir:Int = upHeld ? -1 : 1;
+
+						if (vsSpamming)
+						{
+							if (vsSpamTimer >= 0.07)
+							{
+								vsSpamTimer = 0;
+								changeSelection(dir);
+							}
+						}
+						else if (vsSpamTimer >= 0.9)
+						{
+							vsSpamming = true;
+						}
+						else if (vsSpamTimer <= 0)
+						{
+							changeSelection(dir);
+						}
+
+						vsSpamTimer += elapsed;
+					}
+					else
+					{
+						vsSpamming = false;
+						vsSpamTimer = 0;
+					}
+				}
+				else
+				{
+					if (controls.UI_UP_P)
+					{
+						changeSelection(-shiftMult);
+						holdTime = 0;
+					}
+
+					if (controls.UI_DOWN_P)
+					{
+						changeSelection(shiftMult);
+						holdTime = 0;
+					}
+
+					if (controls.UI_DOWN || controls.UI_UP)
+					{
+						var checkLastHold:Int = Math.floor((holdTime - 0.5) * 10);
+						holdTime += elapsed;
+						var checkNewHold:Int = Math.floor((holdTime - 0.5) * 10);
+
+						if (holdTime > 0.5 && checkNewHold - checkLastHold > 0)
+						{
+							changeSelection(
+								(checkNewHold - checkLastHold)
+								* (controls.UI_UP ? -shiftMult : shiftMult)
+							);
+						}
 					}
 				}
 
@@ -1004,6 +1619,10 @@ class FreeplayState extends MusicBeatState
 
 				FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 				FlxTween.tween(FlxG.sound.music, {volume: 1}, 1);
+			}
+			else if (vSliceEnabled && vsIntroDone)
+			{
+				vsExit();
 			}
 			else
 			{
@@ -1329,6 +1948,13 @@ class FreeplayState extends MusicBeatState
 
 		positionHighscore();
 
+		if (vSliceEnabled)
+		{
+			if (change != 0) vsPressSelector(change < 0 ? vsDiffLeft : vsDiffRight);
+			updateVSliceDifficulty(change);
+			refreshVSliceDots();
+		}
+
 		missingText.visible = false;
 		missingTextBG.visible = false;
 	}
@@ -1444,6 +2070,9 @@ class FreeplayState extends MusicBeatState
 
 	private function positionHighscore()
 	{
+		// En V-Slice el HUD se posiciona en createVSliceHUD().
+		if (vSliceEnabled) return;
+
 		scoreText.x = FlxG.width - scoreText.width - 6;
 		scoreBG.scale.x = FlxG.width - scoreText.x + 6;
 		scoreBG.x = FlxG.width - (scoreBG.scale.x / 2);
@@ -1470,48 +2099,49 @@ class FreeplayState extends MusicBeatState
 
 		_lastVisibles = [];
 
+		// En V-Slice se dibujan más cápsulas hacia abajo (la lista llega hasta el fondo de la pantalla).
+		var drawBack:Int = vSliceEnabled ? 2 : _drawDistance;
+		var drawFwd:Int = vSliceEnabled ? 7 : _drawDistance;
+
 		var min:Int = Math.round(
-			Math.max(0, Math.min(songs.length, lerpSelected - _drawDistance))
+			Math.max(0, Math.min(songs.length, lerpSelected - drawBack))
 		);
 
 		var max:Int = Math.round(
-			Math.max(0, Math.min(songs.length, lerpSelected + _drawDistance))
+			Math.max(0, Math.min(songs.length, lerpSelected + drawFwd))
 		);
 
 		for (i in min...max)
 		{
 			var item:Alphabet = grpSongs.members[i];
-
-			item.visible = item.active = true;
-			if (vSliceEnabled)
-			{
-				var capsule = vSliceCapsules != null && i < vSliceCapsules.members.length ? vSliceCapsules.members[i] : null;
-				var capsuleY:Float = (FlxG.height * 0.48) + ((i - lerpSelected) * 91);
-				item.x = FlxG.width * 0.245 + 104;
-				item.y = capsuleY - 17;
-				item.scale.set(0.55, 0.55);
-				if (capsule != null)
-				{
-					capsule.visible = Math.abs(i - lerpSelected) <= _drawDistance;
-					capsule.x = FlxG.width * 0.245;
-					capsule.y = capsuleY - (capsule.height * 0.5);
-				}
-			}
-			else
-			{
-				item.x = ((item.targetY - lerpSelected) * item.distancePerItem.x) + item.startPosition.x;
-				item.y = ((item.targetY - lerpSelected) * 1.3 * item.distancePerItem.y) + item.startPosition.y;
-			}
-
 			var icon:HealthIcon = iconArray[i];
-			icon.visible = icon.active = true;
+
 			if (vSliceEnabled)
 			{
+				// El texto y el icono siguen a su cápsula (que ya se mueve con el suavizado de Shadow Slice).
+				var capsule = vSliceCapsules != null && i < vSliceCapsules.members.length ? vSliceCapsules.members[i] : null;
+				if (capsule == null || !capsule.visible) continue;
+
+				item.visible = item.active = true;
+				item.scale.set(0.55, 0.55);
+				item.x = capsule.x + 104;
+				item.y = capsule.y + (capsule.height * 0.5) - 17;
+
+				icon.visible = icon.active = true;
 				icon.setGraphicSize(48, 48);
 				icon.updateHitbox();
-				icon.x = FlxG.width * 0.245 + 36;
+				icon.x = capsule.x + 36;
 				icon.y = item.y - 3;
+
+				_lastVisibles.push(i);
+				continue;
 			}
+
+			item.visible = item.active = true;
+			item.x = ((item.targetY - lerpSelected) * item.distancePerItem.x) + item.startPosition.x;
+			item.y = ((item.targetY - lerpSelected) * 1.3 * item.distancePerItem.y) + item.startPosition.y;
+
+			icon.visible = icon.active = true;
 
 			_lastVisibles.push(i);
 		}
