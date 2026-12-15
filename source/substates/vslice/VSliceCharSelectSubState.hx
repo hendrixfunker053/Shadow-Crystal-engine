@@ -1,4 +1,5 @@
 package substates.vslice;
+import flxanimate.FlxAnimate;
 
 import states.FreeplayState;
 import flixel.FlxSprite;
