@@ -410,7 +410,7 @@ class FreeplayState extends MusicBeatState
 			try
 			{
 				vSliceDJ.anim.play(skipIntro ? 'Idle' : 'Intro', true);
-				if (skipIntro && vSliceDJ.anim.curAnim != null) vSliceDJ.anim.curAnim.looped = true;
+				if (skipIntro && vSliceDJ.anim.curSymbol != null) vSliceDJ.anim.loopType = Loop;
 			}
 			catch (e:Dynamic) {}
 			add(vSliceDJ);

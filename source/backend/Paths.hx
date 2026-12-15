@@ -686,7 +686,7 @@ class Paths
 		//trace(folderOrImg);
 		//trace(spriteJson);
 		//trace(animationJson);
-		spr.loadAtlasEx(folderOrImg, spriteJson, animationJson);
+		spr.loadSeparateAtlas(animationJson, flxanimate.frames.FlxAnimateFrames.fromSpriteMap(spriteJson, folderOrImg));
 	}
 	#end
 }
