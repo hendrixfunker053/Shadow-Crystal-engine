@@ -308,7 +308,7 @@ class FreeplayState extends MusicBeatState
 				vSliceCapsules.add(capsule);
 			}
 			var capsuleLayer:Int = vSliceCard != null ? members.indexOf(vSliceCard) + 1 : members.indexOf(bg) + 1;
-			insert(Math.max(0, capsuleLayer), vSliceCapsules);
+			insert(Std.int(Math.max(0, capsuleLayer)), vSliceCapsules);
 		}
 
 		grpSongs = new FlxTypedGroup<Alphabet>();
@@ -2485,7 +2485,7 @@ class FreeplayState extends MusicBeatState
 				item.alpha = i == curSelected ? 1 : 0.6;
 				if (activeStyle != null && activeStyle.capsuleTextColors.length > 0)
 				{
-					var colorIndex:Int = i == curSelected ? 0 : Math.min(1, activeStyle.capsuleTextColors.length - 1);
+					var colorIndex:Int = i == curSelected ? 0 : Std.int(Math.min(1, activeStyle.capsuleTextColors.length - 1));
 					var parsedColor:Null<FlxColor> = FlxColor.fromString(activeStyle.capsuleTextColors[colorIndex]);
 					if (parsedColor != null) item.color = parsedColor;
 				}
