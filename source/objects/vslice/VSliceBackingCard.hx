@@ -1,4 +1,5 @@
 package objects.vslice;
+import flxanimate.FlxAnimate;
 
 import flixel.FlxSprite;
 import flixel.addons.display.FlxBackdrop;

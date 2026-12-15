@@ -220,6 +220,6 @@
 	<icon path="art/icons/icon32.png" size='32'/>
 	<icon path="art/icons/icon64.png" size='64'/>
 	<icon path="art/icons/iconOG.png" />
-    <classpath name="submodules/flxanimate"/>
+    <source path="submodules/flxanimate"/>
         <include path="submodules/flxanimate/include.xml"/>
     </project>
