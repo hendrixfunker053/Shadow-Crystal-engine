@@ -20,6 +20,7 @@ import flxanimate.data.AnimationData.Loop;
 import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.util.FlxDestroyUtil;
 import flixel.graphics.frames.FlxAtlasFrames;
+import flixel.FlxBasic;
 
 import openfl.utils.Assets;
 import haxe.Json;
