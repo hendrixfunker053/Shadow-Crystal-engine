@@ -2,3 +2,6 @@
 	path = vslice_assets
 	url = https://github.com/FunkinCrew/funkin.assets.git
 	shallow = true
+[submodule "submodules/flxanimate"]
+	path = submodules/flxanimate
+	url = https://github.com/Dot-Stuff/flxanimate.git
