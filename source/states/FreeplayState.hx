@@ -16,6 +16,7 @@ import substates.ResetScoreSubState;
 
 import flixel.math.FlxMath;
 import flxanimate.FlxAnimate;
+import flxanimate.data.AnimationData.Loop;
 import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.util.FlxDestroyUtil;
 
@@ -398,12 +399,12 @@ class FreeplayState extends MusicBeatState
 			}
 			vSliceDJ.scale.set(1, 1);
 			vSliceDJ.antialiasing = ClientPrefs.data.antialiasing;
-			vSliceDJ.anim.onFinish.add(function(animName:String)
+			vSliceDJ.anim.onComplete.add(function()
 			{
-				if (animName == 'Intro')
+				if (vSliceDJ.anim.curSymbol != null && vSliceDJ.anim.curSymbol.name == 'Intro')
 				{
 					try vSliceDJ.anim.play('Idle', true) catch (e:Dynamic) {}
-					if (vSliceDJ.anim.curAnim != null) vSliceDJ.anim.curAnim.looped = true;
+					vSliceDJ.anim.loopType = Loop;
 				}
 			});
 			try

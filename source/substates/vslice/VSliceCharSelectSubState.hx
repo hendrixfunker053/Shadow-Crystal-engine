@@ -1,5 +1,6 @@
 package substates.vslice;
 import flxanimate.FlxAnimate;
+import flxanimate.data.AnimationData.Loop;
 
 import states.FreeplayState;
 import flixel.FlxSprite;
@@ -118,7 +119,7 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 
 		companion = new FlxAnimate();
 		character = new FlxAnimate();
-		character.anim.onFinish.add(onCharacterAnimationFinished);
+		character.anim.onComplete.add(onCharacterAnimationFinished);
 		add(companion);
 		add(character);
 		loadSelectedCharacter(false);
@@ -203,15 +204,15 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 		try
 		{
 			spr.anim.play('');
-			if (spr.anim.curAnim != null) spr.anim.curAnim.looped = true;
+			spr.anim.loopType = Loop;
 		}
 		catch (e:Dynamic) trace('Character Select atlas animation fallback: ' + Std.string(e));
 	}
 
-	function onCharacterAnimationFinished(animName:String):Void
+	function onCharacterAnimationFinished():Void
 	{
 		if (character == null || character.anim == null) return;
-		switch (animName)
+		switch (character.anim.curSymbol.name)
 		{
 			case 'slidein':
 				try character.anim.play('slidein idle point', true) catch (e:Dynamic)
@@ -219,13 +220,13 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 					try
 					{
 						character.anim.play('idle', true);
-						if (character.anim.curAnim != null) character.anim.curAnim.looped = true;
+						character.anim.loopType = Loop;
 					}
 					catch (ignored:Dynamic) {}
 				}
 			case 'slidein idle point':
 				try character.anim.play('idle', true) catch (e:Dynamic) {}
-				if (character.anim.curAnim != null) character.anim.curAnim.looped = true;
+				character.anim.loopType = Loop;
 			case 'deselect':
 				try character.anim.play('deselect loop start', true) catch (e:Dynamic) {}
 			default:
@@ -244,7 +245,7 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 			character.scale.set(1, 1);
 			character.visible = true;
 			character.anim.play(playSlide ? 'slidein' : 'idle', true);
-			if (!playSlide && character.anim.curAnim != null) character.anim.curAnim.looped = true;
+			if (!playSlide) character.anim.loopType = Loop;
 		}
 		catch (e:Dynamic)
 		{
@@ -259,7 +260,7 @@ class VSliceCharSelectSubState extends MusicBeatSubstate
 			companion.scale.set(1, 1);
 			companion.visible = true;
 			companion.anim.play('idle', true);
-			if (companion.anim.curAnim != null) companion.anim.curAnim.looped = true;
+			companion.anim.loopType = Loop;
 		}
 		catch (e:Dynamic) companion.visible = false;
 
