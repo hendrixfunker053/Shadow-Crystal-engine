@@ -1,4 +1,7 @@
 package backend;
+#if flxanimate
+import flxanimate.FlxAnimate;
+#end
 
 import flixel.graphics.frames.FlxFrame.FlxFrameAngle;
 import flixel.graphics.frames.FlxAtlasFrames;

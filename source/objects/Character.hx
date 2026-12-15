@@ -1,4 +1,7 @@
 package objects;
+#if flxanimate
+import flxanimate.FlxAnimate;
+#end
 
 import backend.animation.PsychAnimationController;
 
