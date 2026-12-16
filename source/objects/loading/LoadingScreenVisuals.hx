@@ -40,10 +40,10 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			stand.setGraphicSize(standW);
 			stand.updateHitbox();
 			stand.color = 0xFF333333;
-			stand.x = FlxG.width - stand.width - FlxG.height * 0.065;
+			stand.x = FlxG.width - stand.width - FlxG.height * 0.27; // mas a la izquierda: BF/GF ya no se salen por el borde derecho
 			// El borde inferior VISIBLE del stand queda al 90% de la altura (antes se pasaba de la pantalla y BF/GF salian cortados)
 			stand.y = 0;
-			stand.y = FlxG.height * 0.90 - measureStandBottom(stand);
+			stand.y = FlxG.height * 0.80 - measureStandBottom(stand);
 			add(stand);
 
 			standFill = new FlxSprite(stand.x, stand.y).loadGraphic(Paths.image('loading/mic-stand'));
@@ -78,6 +78,9 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 				runner.y = standTop - feetBottom + pick.offsetY;
 				// Nunca dejar que la cabeza se salga por arriba
 				if (runner.y < FlxG.height * 0.02) runner.y = FlxG.height * 0.02;
+				// ...ni por los lados
+				var maxRight:Float = FlxG.width - FlxG.height * 0.03;
+				if (runner.x + runner.width > maxRight) runner.x = maxRight - runner.width;
 			}
 			add(runner);
 		}

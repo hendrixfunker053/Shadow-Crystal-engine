@@ -302,9 +302,9 @@ class FreeplayState extends MusicBeatSubstate
 	{
 		if (characterMissing)
 		{
+			// Mensaje claro en el crash handler con la causa real, en vez de un Null Object Reference mas adelante
 			controls.isInSubstate = false;
-			close();
-			return;
+			throw 'Freeplay: no se pudo cargar el personaje. ' + hendrix.funkin.players.PlayerRegistry.lastError;
 		}
 		// ? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
 		SongMenuItem.reloadGlobalItemData();
@@ -1475,6 +1475,7 @@ class FreeplayState extends MusicBeatSubstate
 
 	override function update(elapsed:Float):Void
 	{
+		if (characterMissing || fp == null) return;
 		super.update(elapsed);
 
 		if (charSelectHint != null)
