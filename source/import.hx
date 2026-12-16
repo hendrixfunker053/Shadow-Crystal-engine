@@ -62,6 +62,9 @@ import flixel.tweens.FlxTween;
 import flixel.group.FlxSpriteGroup;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.addons.transition.FlxTransitionableState;
+import flixel.system.FlxAssets.FlxShader; // shaders de V-Slice
+import flixel.util.FlxDestroyUtil;
+import backend.Highscore;
 
 using StringTools;
 #end
