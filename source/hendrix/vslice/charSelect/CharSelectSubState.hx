@@ -358,13 +358,13 @@ class CharSelectSubState extends MusicBeatSubState
 		grpCursors.add(cursorBlue);
 		grpCursors.add(chrSelectCursor);
 
-		selectSound = FunkinSound.load(Paths.sound('CS_select'), 0.7); // ? fix loaders
+		selectSound = FunkinSound.loadSound(Paths.sound('CS_select'), 0.7); // ? fix loaders
 		selectSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(selectSound);
 		FlxG.sound.list.add(selectSound);
 
-		unlockSound = FunkinSound.load(Paths.sound('CS_unlock'), 0); // ? fix loaders
+		unlockSound = FunkinSound.loadSound(Paths.sound('CS_unlock'), 0); // ? fix loaders
 		unlockSound.pitch = 1;
 
 		unlockSound.play(true);
@@ -372,13 +372,13 @@ class CharSelectSubState extends MusicBeatSubState
 		FlxG.sound.defaultSoundGroup.add(unlockSound);
 		FlxG.sound.list.add(unlockSound);
 
-		lockedSound = FunkinSound.load(Paths.sound('CS_locked'), 1); // ? fix loaders
+		lockedSound = FunkinSound.loadSound(Paths.sound('CS_locked'), 1); // ? fix loaders
 		lockedSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(lockedSound);
 		FlxG.sound.list.add(lockedSound);
 
-		staticSound = FunkinSound.load(Paths.sound('static loop'), 0.6, true); // ? fix loaders
+		staticSound = FunkinSound.loadSound(Paths.sound('static loop'), 0.6, true); // ? fix loaders
 		staticSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(staticSound);
@@ -455,7 +455,7 @@ class CharSelectSubState extends MusicBeatSubState
 		blackScreen.y = -(FlxG.height * 0.5);
 		add(blackScreen);
 
-		introSound = FunkinSound.load(Paths.sound('CS_Lights'), 0); // ? fix call
+		introSound = FunkinSound.loadSound(Paths.sound('CS_Lights'), 0); // ? fix call
 		introSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(introSound);

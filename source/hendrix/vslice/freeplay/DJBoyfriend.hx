@@ -345,7 +345,7 @@ class FreeplayDJ extends FlxAtlasSprite
 
   function loadCartoon()
   {
-    cartoonSnd = FunkinSound.load(Paths.sound(getRandomFlashToon()), 1.0, false, true, true, function() {
+    cartoonSnd = FunkinSound.loadSound(Paths.sound(getRandomFlashToon()), 1.0, false, true, true, function() {
       playFlashAnimation(playableCharData.getAnimationPrefix('cartoon'), true, false, false, 60);
     });
 

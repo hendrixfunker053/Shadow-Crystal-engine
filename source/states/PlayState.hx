@@ -144,6 +144,8 @@ class PlayState extends MusicBeatState
 	public static var isStoryMode:Bool = false;
 	/** Instrumental alternativa elegida en el Freeplay de V-Slice (carpeta en songs/), null = la normal. */
 	public static var altInstrumentals:String = null;
+	/** Color del texto de dificultad (lo fija el Freeplay de V-Slice, lo lee la pantalla de resultados). */
+	public static var storyDifficultyColor:FlxColor = FlxColor.GRAY;
 	public static var storyWeek:Int = 0;
 	public static var storyPlaylist:Array<String> = [];
 	public static var storyDifficulty:Int = 1;

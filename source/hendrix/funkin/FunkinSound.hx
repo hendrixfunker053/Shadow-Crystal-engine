@@ -15,7 +15,7 @@ class FunkinSound extends FlxSound
 	 */
 	public static function playOnce(key:String, volume:Float = 1.0, ?onComplete:Void->Void, ?onLoad:Void->Void):Void
 	{
-		var result = FunkinSound.load(key, volume, false, true, true, onComplete, onLoad);
+		var result = FunkinSound.loadSound(key, volume, false, true, true, onComplete, onLoad);
 	}
 
 	/**
@@ -32,7 +32,7 @@ class FunkinSound extends FlxSound
 	 * @param onLoad          Called when the sound finished loading.  Called immediately for succesfully loaded embedded sounds.
 	 * @return A `FunkinSound` object, or `null` if the sound could not be loaded.
 	 */
-	public static function load(embeddedSound:FlxSoundAsset, volume:Float = 1.0, looped:Bool = false, autoDestroy:Bool = false, autoPlay:Bool = false,
+	public static function loadSound(embeddedSound:FlxSoundAsset, volume:Float = 1.0, looped:Bool = false, autoDestroy:Bool = false, autoPlay:Bool = false,
 			?onComplete:Void->Void, ?onLoad:Void->Void):Null<FunkinSound>
 	{
 		//? Why was that a thing again?

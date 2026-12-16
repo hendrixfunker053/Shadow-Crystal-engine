@@ -357,8 +357,10 @@ class FlxAtlasSprite extends PsychFlxAnimate
     if (true)
     {
       var frame = frames.getByIndex(index);
-      frame.tileMatrix[0] = prevFrame.frame.width / frame.frame.width;
-      frame.tileMatrix[3] = prevFrame.frame.height / frame.frame.height;
+      // Flixel 6.2: MatrixVector no permite acceso por indice, se escribe sobre el Vector subyacente
+      var tileMatrix:haxe.ds.Vector<Float> = cast frame.tileMatrix;
+      tileMatrix[0] = prevFrame.frame.width / frame.frame.width;
+      tileMatrix[3] = prevFrame.frame.height / frame.frame.height;
     }
   }
 
