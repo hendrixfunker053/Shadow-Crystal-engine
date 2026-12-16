@@ -10,8 +10,9 @@ import openfl.utils.AssetType;
  */
 class VsliceAssets
 {
-	public static function sound(key:String):Sound
-		return Paths.sound(resolve('sounds', key));
+	// Returns the key, like FunkinPath.sound(): FunkinSound loads it
+	public static function sound(key:String):String
+		return resolve('sounds', key);
 
 	public static function music(key:String):Sound
 		return Paths.music(resolve('music', key));
