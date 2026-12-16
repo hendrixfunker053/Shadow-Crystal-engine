@@ -22,7 +22,37 @@ import sys.FileSystem as FileSystem;
 **/
 class NativeFileSystem
 {
-	public static var openFlAssets:Array<String> = null;
+	static var _openFlAssets:Array<String> = null;
+
+	/**
+	 * Lista de assets embebidos de OpenFL. Se inicializa sola la primera vez que se pide
+	 * (antes era null si nadie la llenaba y todo NativeFileSystem.exists() lanzaba Null Object Reference,
+	 * que es lo que rompia Freeplay al cargar a BF).
+	 */
+	public static var openFlAssets(get, set):Array<String>;
+
+	static function get_openFlAssets():Array<String>
+	{
+		if (_openFlAssets == null || _openFlAssets.length == 0)
+		{
+			#if OPENFL_LOOKUP
+			try
+			{
+				_openFlAssets = Assets.list();
+			}
+			catch (e:Dynamic)
+			{
+				_openFlAssets = [];
+			}
+			#else
+			_openFlAssets = [];
+			#end
+		}
+		return _openFlAssets;
+	}
+
+	static function set_openFlAssets(value:Array<String>):Array<String>
+		return _openFlAssets = value;
 
 	public static function getContent(path:String):Null<String>
 	{

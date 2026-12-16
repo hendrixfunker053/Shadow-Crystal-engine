@@ -67,20 +67,24 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			runner.animation.play('run');
 			runner.antialiasing = true;
 			runner.scale.set(pick.scale, pick.scale);
-			runner.updateHitbox();
+			// Origen y offset en (0,0): cada pixel del frame se dibuja en x + px*escala, y + py*escala sin importar
+			// el tamano de cada frame del atlas. Asi los pies de BF/GF quedan exactamente sobre el stand.
+			runner.origin.set(0, 0);
+			runner.offset.set(0, 0);
+			var drawW:Float = runner.frameWidth * pick.scale;
 			if (stand != null)
 			{
 				// Los frames del atlas traen margen transparente: se mide el borde inferior visible
 				// (el punto mas bajo de toda la animacion) para que los pies queden sobre el stand.
 				var feetBottom:Float = measureRunnerFeet(runner);
 				var standTop:Float = measureStandTop(stand);
-				runner.x = stand.x + (stand.width - runner.width) / 2 + pick.offsetX;
+				runner.x = stand.x + (stand.width - drawW) / 2 + pick.offsetX;
 				runner.y = standTop - feetBottom + pick.offsetY;
 				// Nunca dejar que la cabeza se salga por arriba
 				if (runner.y < FlxG.height * 0.02) runner.y = FlxG.height * 0.02;
 				// ...ni por los lados
 				var maxRight:Float = FlxG.width - FlxG.height * 0.03;
-				if (runner.x + runner.width > maxRight) runner.x = maxRight - runner.width;
+				if (runner.x + drawW > maxRight) runner.x = maxRight - drawW;
 			}
 			add(runner);
 		}
@@ -208,6 +212,17 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			if (roll <= 0) return {id: item.id, scale: item.scale, offsetX: item.offsetX, offsetY: item.offsetY};
 		}
 		return {id: pool[0].id, scale: pool[0].scale, offsetX: pool[0].offsetX, offsetY: pool[0].offsetY};
+	}
+
+	override public function update(elapsed:Float):Void
+	{
+		super.update(elapsed);
+		// El cambio de frame puede recentrar el origen: se fuerza de nuevo para que no "flote" ni se hunda.
+		if (runner != null)
+		{
+			runner.origin.set(0, 0);
+			runner.offset.set(0, 0);
+		}
 	}
 
 	public function setProgress(percent:Float):Void
