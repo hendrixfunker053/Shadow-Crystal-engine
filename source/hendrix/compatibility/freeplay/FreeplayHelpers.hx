@@ -1,6 +1,7 @@
 package hendrix.compatibility.freeplay;
 
 import haxe.Exception;
+import states.StoryMenuState;
 import backend.StageData;
 import options.GameplayChangersSubstate;
 import substates.ResetScoreSubState;

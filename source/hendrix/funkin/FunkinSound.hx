@@ -46,7 +46,7 @@ class FunkinSound extends FlxSound
 		var sound:FunkinSound = new FunkinSound(); // pool.recycle(construct);
 
 		// Sets `exists = true` as a side effect.
-		if(embeddedSound is String) embeddedSound = Paths.sound(embeddedSound);
+		if(embeddedSound is String) embeddedSound = Paths.sound((cast embeddedSound : String));
 		sound.loadEmbedded(embeddedSound, looped, autoDestroy, onComplete);
 
 		//   if (embeddedSound is String)

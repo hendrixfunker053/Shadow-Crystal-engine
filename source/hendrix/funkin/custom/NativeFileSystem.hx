@@ -266,7 +266,11 @@ class NativeFileSystem
 		#if (desktop || web)
 		return directory;
 		#else
-		var cwd = StorageUtil.getStorageDirectory();
+		#if mobile
+		var cwd = mobile.StorageUtil.getGameDir(); // carpeta de datos de Shadow Crystal en el dispositivo
+		#else
+		var cwd = Sys.getCwd();
+		#end
 		var test_cwd = haxe.io.Path.removeTrailingSlashes(cwd);
 		if (directory.startsWith(test_cwd))
 			return directory;
