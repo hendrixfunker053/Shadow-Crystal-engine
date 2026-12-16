@@ -182,7 +182,7 @@ class QuickPanelGroup extends FlxSpriteGroup
 			text: 'Freeplay',
 			callback: function()
 			{
-				backend.MainMenuData.goState('FreeplayState', function() return new FreeplayState());
+				backend.MainMenuData.goState('FreeplayState', function() return hendrix.vslice.freeplay.FreeplayState.build());
 			},
 			icon: 'freeplay',
 			description: "Choose and play any song you've previously unlocked.",

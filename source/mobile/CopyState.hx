@@ -106,7 +106,7 @@ class CopyState extends FlxState
 
 		// Reuse the exact visual component used between songs. Only the labels
 		// and progress value differ while Android extracts the packaged assets.
-		loadingVisuals = new LoadingScreenVisuals();
+		loadingVisuals = new LoadingScreenVisuals(true);
 		add(loadingVisuals);
 		loadingVisuals.setDetails('PREPARING GAME FILES...', 'Checking installed assets');
 

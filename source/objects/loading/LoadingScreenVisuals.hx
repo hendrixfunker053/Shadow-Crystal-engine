@@ -21,7 +21,8 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 	public var detail:FlxText;
 	var lastFillPct:Float = -1;
 
-	public function new()
+	/** @param showText true solo en la carga de archivos (CopyState); la carga entre canciones va sin texto. */
+	public function new(showText:Bool = false)
 	{
 		super();
 
@@ -67,8 +68,12 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			runner.updateHitbox();
 			if (stand != null)
 			{
+				// Los frames del atlas traen margen transparente: se mide el borde inferior visible
+				// (el punto mas bajo de toda la animacion) para que los pies queden sobre el stand.
+				var feetBottom:Float = measureRunnerFeet(runner);
+				var standTop:Float = measureStandTop(stand);
 				runner.x = stand.x + (stand.width - runner.width) / 2 + pick.offsetX;
-				runner.y = stand.y - runner.height - FlxG.height * 0.012 + pick.offsetY;
+				runner.y = standTop - feetBottom + pick.offsetY;
 			}
 			add(runner);
 		}
@@ -80,17 +85,66 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		}
 
 		var font:String = objects.quickpanel.QuickPanelButton.panelFont();
-		status = new FlxText(40, FlxG.height * 0.72, FlxG.width - 80, '', 26);
-		status.setFormat(font, 26, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		var textSize:Int = Std.int(Math.max(22, FlxG.height * 0.04));
+		status = new FlxText(FlxG.height * 0.05, FlxG.height * 0.9, FlxG.width * 0.6, '', textSize);
+		status.setFormat(font, textSize, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		status.borderSize = 2;
-		status.visible = false; // The between-song loading screen has no overlay text.
+		status.visible = showText;
 		add(status);
 
-		detail = new FlxText(FlxG.width * 0.1, FlxG.height * 0.77, FlxG.width * 0.8, '', 15);
-		detail.setFormat(font, 15, 0xFFB8B8B8, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		var detailSize:Int = Std.int(Math.max(14, FlxG.height * 0.022));
+		detail = new FlxText(FlxG.height * 0.05, FlxG.height * 0.9 + textSize * 1.4, FlxG.width * 0.6, '', detailSize);
+		detail.setFormat(font, detailSize, 0xFFB8B8B8, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		detail.borderSize = 1;
-		detail.visible = false;
+		detail.visible = showText;
 		add(detail);
+	}
+
+
+	/** Borde inferior (en px del sprite ya escalado) mas bajo de todos los frames de 'run'. */
+	function measureRunnerFeet(spr:FlxSprite):Float
+	{
+		var fallback:Float = spr.height;
+		try
+		{
+			var anim = spr.animation.getByName('run');
+			if (anim == null) return fallback;
+			var lowest:Float = 0;
+			for (i in 0...anim.frames.length)
+			{
+				spr.animation.frameIndex = anim.frames[i];
+				spr.updateFramePixels();
+				var bmp = spr.framePixels;
+				if (bmp == null) continue;
+				var r = bmp.getColorBoundsRect(0xFF000000, 0x00000000, false);
+				if (r.width <= 0) continue;
+				// framePixels ya incluye el recorte del atlas (sourceSize): solo falta escalar
+				var bottom:Float = (r.y + r.height) * spr.scale.y;
+				if (bottom > lowest) lowest = bottom;
+			}
+			spr.animation.play('run', true);
+			return lowest > 0 ? lowest : fallback;
+		}
+		catch (e:Dynamic)
+		{
+			return fallback;
+		}
+	}
+
+	/** Y (pantalla) del borde superior visible del stand, ignorando el margen transparente. */
+	function measureStandTop(spr:FlxSprite):Float
+	{
+		try
+		{
+			var bmp = spr.pixels;
+			var r = bmp.getColorBoundsRect(0xFF000000, 0x00000000, false);
+			if (r.width <= 0) return spr.y;
+			return spr.y + r.y * spr.scale.y;
+		}
+		catch (e:Dynamic)
+		{
+			return spr.y;
+		}
 	}
 
 	function pickLoadingCharacter():{id:String, scale:Float, offsetX:Float, offsetY:Float}

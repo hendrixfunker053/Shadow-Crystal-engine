@@ -142,6 +142,8 @@ class PlayState extends MusicBeatState
 
 	public static var SONG:SwagSong = null;
 	public static var isStoryMode:Bool = false;
+	/** Instrumental alternativa elegida en el Freeplay de V-Slice (carpeta en songs/), null = la normal. */
+	public static var altInstrumentals:String = null;
 	public static var storyWeek:Int = 0;
 	public static var storyPlaylist:Array<String> = [];
 	public static var storyDifficulty:Int = 1;
@@ -1380,7 +1382,7 @@ class PlayState extends MusicBeatState
 		try
 		{
 			var vsVariation:String = Reflect.field(songData, 'vsliceVariation');
-			inst.loadEmbedded(Paths.inst(songData.song, true, vsVariation));
+			inst.loadEmbedded(Paths.inst(altInstrumentals != null ? altInstrumentals : songData.song, true, vsVariation));
 		}
 		catch (e:Dynamic) {}
 		FlxG.sound.list.add(inst);
@@ -2609,7 +2611,7 @@ class PlayState extends MusicBeatState
 				#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
 				canResync = false;
-				MusicBeatState.switchState(new FreeplayState());
+				openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				changedDifficulty = false;
 			}

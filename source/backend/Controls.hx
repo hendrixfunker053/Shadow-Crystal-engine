@@ -82,6 +82,26 @@ class Controls
 	private function get_PAUSE() return justPressed('pause');
 	private function get_RESET() return justPressed('reset');
 
+	// V-Slice (Freeplay / Character Select)
+	public var CHAR_SELECT(get, never):Bool;
+	public var FAVORITE(get, never):Bool;
+	public var BAR_LEFT(get, never):Bool;
+	public var BAR_RIGHT(get, never):Bool;
+	public var SCREENSHOT(get, never):Bool;
+	private function get_CHAR_SELECT() return justPressed('char_select');
+	private function get_FAVORITE() return justPressed('favorite');
+	private function get_BAR_LEFT() return justPressed('bar_left');
+	private function get_BAR_RIGHT() return justPressed('bar_right');
+	private function get_SCREENSHOT() return false; // sin plugin de capturas en SC
+	/** Lo usan los substates de V-Slice; aqui no cambia nada, se conserva por compatibilidad. */
+	public var isInSubstate:Bool = false;
+	/** true cuando se juega con controles tactiles (mobile). */
+	public var mobileC(get, never):Bool;
+	private function get_mobileC():Bool
+	{
+		#if mobile return true; #else return false; #end
+	}
+
 	//Gamepad & Keyboard stuff
 	public var keyboardBinds:Map<String, Array<FlxKey>>;
 	public var gamepadBinds:Map<String, Array<FlxGamepadInputID>>;

@@ -6,6 +6,8 @@ class Highscore
 	public static var weekScores:Map<String, Int> = new Map();
 	public static var songScores:Map<String, Int> = new Map<String, Int>();
 	public static var songRating:Map<String, Float> = new Map<String, Float>();
+	/** V-Slice Freeplay: canciones pasadas con Full Combo (clave = cancion formateada). */
+	public static var songFCState:Map<String, Bool> = new Map<String, Bool>();
 
 	/**
 	 * Crea una clave de puntuación personalizada.
@@ -213,5 +215,8 @@ class Highscore
 
 		if (FlxG.save.data.songRating != null)
 			songRating = FlxG.save.data.songRating;
+
+		if (FlxG.save.data.songFCState != null)
+			songFCState = FlxG.save.data.songFCState;
 	}
 }

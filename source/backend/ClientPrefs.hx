@@ -32,6 +32,17 @@ import states.TitleState;
 	public var splashSkin:String = 'Psych';
 	public var splashAlpha:Float = 0.6;
 	public var lowQuality:Bool = false;
+	// --- V-Slice (Freeplay / Character Select) ---
+	public var favSongIds:Array<String> = [];
+	public var lastFreeplayMod:String = '';
+	public var loggingType:String = 'NONE';
+	public var strictLoadingScreen:Bool = false;
+	public var vibrating:Bool = true;
+	public var vsliceForceNewTag:Bool = false;
+	public var vsliceFreeplayColors:Bool = true;
+	public var vsliceLegacyBar:Bool = false;
+	public var vsliceNaughtyness:Bool = true;
+	public var vsliceSpecialCards:Bool = true;
 	public var shaders:Bool = true;
 	public var fpsRework:Bool = false;
 	public var cacheOnGPU:Bool = #if (switch || mobile) true #else false #end;
@@ -107,6 +118,10 @@ class ClientPrefs {
 		'back' => [BACKSPACE, ESCAPE],
 		'pause' => [ENTER, ESCAPE],
 		'reset' => [R],
+		'char_select' => [TAB],
+		'favorite' => [F],
+		'bar_left' => [Q],
+		'bar_right' => [E],
 		'volume_mute' => [ZERO],
 		'volume_up' => [NUMPADPLUS, PLUS],
 		'volume_down' => [NUMPADMINUS, MINUS],
@@ -125,7 +140,11 @@ class ClientPrefs {
 		'accept' => [A, START],
 		'back' => [B],
 		'pause' => [START],
-		'reset' => [BACK]
+		'reset' => [BACK],
+		'char_select' => [Y],
+		'favorite' => [X],
+		'bar_left' => [LEFT_SHOULDER],
+		'bar_right' => [RIGHT_SHOULDER]
 	];
 	public static var defaultKeys:Map<String, Array<FlxKey>> = null;
 	public static var defaultButtons:Map<String, Array<FlxGamepadInputID>> = null;

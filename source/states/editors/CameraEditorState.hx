@@ -149,6 +149,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	var uiFont:String;
 	var uiTime:Float = 0;
 	var lastTouchT:Float = -10;
+	var lastBackT:Float = -10;
 	var rowMode:Int = 1; // 0 = compacto, 1 = normal, 2 = grande
 	var showLayerLabels:Bool = true;
 	var layerColors:Array<String> = ['', '', ''];
@@ -1744,10 +1745,10 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 				var a:Float = Math.atan2(dy, dx) * 180 / Math.PI; // 0 = derecha, 90 = abajo, -90 = arriba
 				switch(idx)
 				{
-					case 0: return a >= -135 && a < -45;
-					case 1: return a >= -45 && a < 45;
-					case 2: return a >= 45 && a < 135;
-					default: return a >= 135 || a < -135;
+					case 0: return a >= -127 && a < -53;
+					case 1: return a >= -37 && a < 37;
+					case 2: return a >= 53 && a < 127;
+					default: return a >= 143 || a < -143;
 				}
 			};
 
@@ -1760,7 +1761,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		// pagina 0: menu principal (igual que la mockup)
 		sector(0, 0, 'charts', ICON_CHARTS, 0, askOpenChart);
 		sector(0, 1, 'camera editor options', ICON_OPTIONS, 0, function() showPanel('Song'));
-		sector(0, 2, 'back', ICON_BACK, 0, tryExit);
+		sector(0, 2, 'back', ICON_BACK, 0, confirmExit);
 		sector(0, 3, 'cam events', ICON_CAMERA, 0, function() wheelPage = 1);
 
 		// pagina 1: anadir eventos de camara
@@ -3311,6 +3312,13 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		LoadingState.loadAndSwitchState(new ChartingState(false), false);
 	}
 
+	/** Salida desde la rueda: siempre pide confirmacion para que un toque suelto no cierre el editor. */
+	function confirmExit()
+	{
+		if(unsaved) tryExit(); // ya pregunta por el progreso sin guardar
+		else openSubState(new Prompt('Exit the Camera Editor?', tryExit, null, 'Exit'));
+	}
+
 	function tryExit()
 	{
 		var func:Void->Void = function()
@@ -3461,13 +3469,13 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		#if android
 		if(subState == null && FlxG.android.justReleased.BACK)
 		{
-			// El gesto "atras" de Android (deslizar desde el borde) llega justo despues de tocar la pantalla y NO es un Atras real:
-			// la linea de tiempo llega hasta el borde, asi que tocarla podia salir del editor. Un Atras real (boton de navegacion)
-			// llega sin ningun toque previo sobre el juego.
-			if(uiTime - lastTouchT > 0.45)
+			// El gesto "atras" de Android llega justo despues de tocar la pantalla y NO es un Atras real.
+			// Se ignora si hubo cualquier toque reciente, y ademas hace falta pulsar Atras DOS veces seguidas para salir.
+			if(uiTime - lastTouchT > 0.6)
 			{
 				if(selected.length > 0 || panelForced) closePanel(); // primero se cierra el panel
-				else tryExit();
+				else if(uiTime - lastBackT < 2.0) { lastBackT = -10; tryExit(); }
+				else { lastBackT = uiTime; showOutput('Press BACK again to exit'); }
 			}
 			return;
 		}

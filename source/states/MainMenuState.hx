@@ -680,41 +680,17 @@ class MainMenuState extends MusicBeatState
 			case 'freeplay':
 				if (MainMenuData.overridden('FreeplayState'))
 				{
-					MainMenuData.goState('FreeplayState', function() return new FreeplayState());
+					MainMenuData.goState('FreeplayState', function() return hendrix.vslice.freeplay.FreeplayState.build());
 				}
 				else
 				{
-					// V-Slice-style wipe: the transition gradient travels upward
-					// before Freeplay is created, so the main menu does not pop away.
-					var wipe = new FlxSprite();
-					var gradientLoaded:Bool = false;
-					try
-					{
-						var gradient = Paths.image('freeplay/transitionGradient');
-						if (gradient != null)
-						{
-							wipe.loadGraphic(gradient);
-							wipe.scale.set(FlxG.width / Math.max(1, wipe.width), FlxG.height / Math.max(1, wipe.height));
-							wipe.updateHitbox();
-							gradientLoaded = true;
-						}
-					}
-					catch (e:Dynamic) {}
-					if (!gradientLoaded)
-					{
-						wipe.makeGraphic(1, 1, FlxColor.BLACK);
-						wipe.scale.set(FlxG.width, FlxG.height);
-						wipe.updateHitbox();
-					}
-					wipe.x = 0;
-					wipe.y = FlxG.height;
-					wipe.scrollFactor.set();
-					add(wipe);
+					// V-Slice: el Freeplay se abre como substate sobre el menu y hace su propia transicion
+					persistentDraw = true;
 					persistentUpdate = false;
-					FlxTween.tween(wipe, {y: -Math.max(FlxG.height, wipe.height)}, 0.72, {
-						ease: FlxEase.quadIn,
-						onComplete: function(_) MainMenuData.goState('FreeplayState', function() return new FreeplayState())
-					});
+					FlxTransitionableState.skipNextTransIn = true;
+					FlxTransitionableState.skipNextTransOut = true;
+					openSubState(new hendrix.vslice.freeplay.FreeplayState());
+					subStateOpened.addOnce(function(_) cancelAction(item)); // deja el menu listo para cuando se vuelva
 				}
 
 			#if MODS_ALLOWED

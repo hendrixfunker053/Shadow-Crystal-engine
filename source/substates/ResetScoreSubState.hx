@@ -18,10 +18,13 @@ class ResetScoreSubState extends MusicBeatSubstate
 	var song:String;
 	var difficulty:Int;
 	var week:Int;
+	/** Callback de V-Slice Freeplay al confirmar el reseteo. */
+	var onReset:() -> Void;
 
 	// Week -1 = Freeplay
-	public function new(song:String, difficulty:Int, character:String, week:Int = -1)
+	public function new(song:String, difficulty:Int, character:String, week:Int = -1, onScoreReset:() -> Void = null)
 	{
+		onReset = onScoreReset;
 		this.song = song;
 		this.difficulty = difficulty;
 		this.week = week;
@@ -100,6 +103,7 @@ class ResetScoreSubState extends MusicBeatSubstate
 				} else {
 					Highscore.resetWeek(WeekData.weeksList[week], difficulty);
 				}
+				if(onReset != null) onReset();
 			}
 			FlxG.sound.play(Paths.sound('cancelMenu'), 1);
 			close();

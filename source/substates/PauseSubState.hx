@@ -430,7 +430,7 @@ class PauseSubState extends MusicBeatSubstate
 					if (PlayState.isStoryMode)
 						MusicBeatState.switchState(new StoryMenuState());
 					else
-						MusicBeatState.switchState(new FreeplayState());
+						openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
 
 					FlxG.sound.playMusic(Paths.music('freakyMenu'));
 					PlayState.changedDifficulty = false;
