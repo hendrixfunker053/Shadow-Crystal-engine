@@ -305,7 +305,7 @@ class FreeplayState extends MusicBeatSubstate
 		keys.push('freeplay/freeplayBGweek1-bf');
 
 		for (key in keys)
-			if (key != null && Paths.fileExists('images/$key.png', openfl.utils.AssetType.IMAGE))
+			if (key != null && backend.Paths.fileExists('images/$key.png', openfl.utils.AssetType.IMAGE))
 				return key;
 		return 'freeplay/freeplayBGdad';
 	}
