@@ -35,8 +35,31 @@ class AtlasText extends FlxTypedSpriteGroup<AtlasChar>
 
   public function new(x = 0.0, y = 0.0, text:String, fontName:AtlasFont = AtlasFont.DEFAULT)
   {
-    if (!fonts.exists(fontName) || fonts.get(fontName).atlas.parent.shader == null) fonts[fontName] = new AtlasFontData(fontName);
-    font = fonts[fontName];
+    // Antes: si el atlas de la fuente no existia (p. ej. fonts/capsule-text), `atlas.parent` era null y
+    // este constructor reventaba con Null Object Reference. Ahora se comprueba cada paso y hay fuentes de respaldo.
+    var data:AtlasFontData = fonts.get(fontName);
+    if (data == null || data.atlas == null || data.atlas.parent == null || data.atlas.parent.shader == null)
+    {
+      data = new AtlasFontData(fontName);
+      if (data.atlas == null)
+      {
+        for (fallback in [AtlasFont.BOLD, AtlasFont.DEFAULT])
+        {
+          if (fallback == fontName) continue;
+          var alt:AtlasFontData = fonts.get(fallback);
+          if (alt == null || alt.atlas == null || alt.atlas.parent == null) alt = new AtlasFontData(fallback);
+          if (alt.atlas != null)
+          {
+            fonts[fallback] = alt;
+            data = alt;
+            FlxG.log.warn('AtlasText: usando la fuente "$fallback" porque falta "$fontName".');
+            break;
+          }
+        }
+      }
+      fonts[fontName] = data;
+    }
+    font = data;
 
     super(x, y);
 
@@ -104,6 +127,8 @@ class AtlasText extends FlxTypedSpriteGroup<AtlasChar>
    */
   function appendTextCased(text:String)
   {
+    if (font == null || font.atlas == null) return; // sin atlas no hay letras que dibujar (en vez de crashear)
+
     var charCount = group.countLiving();
     var xPos:Float = 0;
     var yPos:Float = 0;
@@ -241,7 +266,15 @@ private class AtlasFontData
   public function new(name:AtlasFont)
   {
     var fontName:String = name;
-    atlas = Paths.getSparrowAtlas('fonts/${fontName.toLowerCase()}');
+    try
+    {
+      atlas = Paths.getSparrowAtlas('fonts/${fontName.toLowerCase()}');
+    }
+    catch (e:Dynamic)
+    {
+      trace('No se pudo cargar la fuente "$fontName": $e');
+      atlas = null;
+    }
     if (atlas == null)
     {
       FlxG.log.warn('Could not find font atlas for font "${fontName}".');
