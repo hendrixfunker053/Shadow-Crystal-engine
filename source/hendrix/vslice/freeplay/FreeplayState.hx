@@ -263,6 +263,14 @@ class FreeplayState extends MusicBeatSubstate
 		}
 		currentCharacter = result;
 
+		// Sin datos de personaje no se puede abrir Freeplay: se avisa en vez de crashear con Null Object Reference
+		if (currentCharacter == null)
+		{
+			trace('Freeplay: no se pudo cargar el personaje "$currentCharacterId" (registry/players/*.json no encontrado)');
+			characterMissing = true;
+			return;
+		}
+
 		styleData = FreeplayStyleRegistry.instance.fetchEntry(currentCharacter.getFreeplayStyleID());
 		if (styleData == null)
 			styleData = FreeplayStyleRegistry.instance.fetchEntry("bf");
@@ -284,12 +292,20 @@ class FreeplayState extends MusicBeatSubstate
 		}
 	}
 
+	var characterMissing:Bool = false;
+
 	var fadeShader:BlueFade = new BlueFade();
 
 	public var angleMaskShader:AngleMask = new AngleMask();
 
 	override function create():Void
 	{
+		if (characterMissing)
+		{
+			controls.isInSubstate = false;
+			close();
+			return;
+		}
 		// ? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
 		SongMenuItem.reloadGlobalItemData();
 		var saveBox = VsliceOptions.LAST_MOD;

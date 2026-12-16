@@ -21,7 +21,7 @@ class MasterEditorMenu extends MusicBeatState
 		'Dialogue Portrait Editor',
 		'Note Splash Editor',
 		'Main Menu Editor',
-		'Crystal HUD Studio'
+		'Crystal Script Studio'
 	];
 
 	private var grpTexts:FlxTypedGroup<Alphabet>;
@@ -177,8 +177,8 @@ class MasterEditorMenu extends MusicBeatState
 				case 'Main Menu Editor':
 					MusicBeatState.switchState(new MainMenuEditorState());
 
-				case 'Crystal HUD Studio':
-					MusicBeatState.switchState(new CrystalHUDStudioState());
+				case 'Crystal Script Studio':
+					MusicBeatState.switchState(new CrystalScriptStudioState());
 			}
 
 			FlxG.sound.music.volume = 0;

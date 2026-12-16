@@ -36,16 +36,18 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		try
 		{
 			stand = new FlxSprite().loadGraphic(Paths.image('loading/mic-stand'));
-			stand.antialiasing = ClientPrefs.data.antialiasing;
+			stand.antialiasing = true;
 			stand.setGraphicSize(standW);
 			stand.updateHitbox();
 			stand.color = 0xFF333333;
 			stand.x = FlxG.width - stand.width - FlxG.height * 0.065;
-			stand.y = FlxG.height * 0.852;
+			// El borde inferior VISIBLE del stand queda al 90% de la altura (antes se pasaba de la pantalla y BF/GF salian cortados)
+			stand.y = 0;
+			stand.y = FlxG.height * 0.90 - measureStandBottom(stand);
 			add(stand);
 
 			standFill = new FlxSprite(stand.x, stand.y).loadGraphic(Paths.image('loading/mic-stand'));
-			standFill.antialiasing = ClientPrefs.data.antialiasing;
+			standFill.antialiasing = true;
 			standFill.setGraphicSize(standW);
 			standFill.updateHitbox();
 			standFill.clipRect = new FlxRect(0, 0, 0, standFill.frameHeight);
@@ -63,7 +65,7 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			runner.frames = Paths.getSparrowAtlas('loading/characters/${pick.id}/${pick.id}');
 			runner.animation.addByPrefix('run', 'run', 24, true);
 			runner.animation.play('run');
-			runner.antialiasing = ClientPrefs.data.antialiasing;
+			runner.antialiasing = true;
 			runner.scale.set(pick.scale, pick.scale);
 			runner.updateHitbox();
 			if (stand != null)
@@ -74,6 +76,8 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 				var standTop:Float = measureStandTop(stand);
 				runner.x = stand.x + (stand.width - runner.width) / 2 + pick.offsetX;
 				runner.y = standTop - feetBottom + pick.offsetY;
+				// Nunca dejar que la cabeza se salga por arriba
+				if (runner.y < FlxG.height * 0.02) runner.y = FlxG.height * 0.02;
 			}
 			add(runner);
 		}
@@ -89,6 +93,7 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		status = new FlxText(FlxG.height * 0.05, FlxG.height * 0.9, FlxG.width * 0.6, '', textSize);
 		status.setFormat(font, textSize, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		status.borderSize = 2;
+		status.antialiasing = true;
 		status.visible = showText;
 		add(status);
 
@@ -96,6 +101,7 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		detail = new FlxText(FlxG.height * 0.05, FlxG.height * 0.9 + textSize * 1.4, FlxG.width * 0.6, '', detailSize);
 		detail.setFormat(font, detailSize, 0xFFB8B8B8, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		detail.borderSize = 1;
+		detail.antialiasing = true;
 		detail.visible = showText;
 		add(detail);
 	}
@@ -128,6 +134,21 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		catch (e:Dynamic)
 		{
 			return fallback;
+		}
+	}
+
+	/** Distancia (px de pantalla, desde spr.y) hasta el borde inferior visible del stand. */
+	function measureStandBottom(spr:FlxSprite):Float
+	{
+		try
+		{
+			var r = spr.pixels.getColorBoundsRect(0xFF000000, 0x00000000, false);
+			if (r.width <= 0) return spr.height;
+			return (r.y + r.height) * spr.scale.y;
+		}
+		catch (e:Dynamic)
+		{
+			return spr.height;
 		}
 	}
 

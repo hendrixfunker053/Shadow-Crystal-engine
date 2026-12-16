@@ -110,7 +110,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	#end
 	static inline var MAX_ROWS:Int = 12;
 	#if mobile
-	static inline var TAP_PAD:Int = 18; // margen extra alrededor de cada boton (los dedos no son precisos)
+	static inline var TAP_PAD:Int = 8; // margen extra alrededor de cada boton (los dedos no son precisos)
 	#else
 	static inline var TAP_PAD:Int = 4;
 	#end
@@ -1127,6 +1127,13 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		spr.y = y;
 	}
 
+	/** Todo FlxText que entra al editor se dibuja suavizado (antialiasing), igual que en el resto del engine. */
+	override public function add(basic:FlxBasic):FlxBasic
+	{
+		if(basic != null && Std.isOfType(basic, FlxText)) cast(basic, FlxText).antialiasing = true;
+		return super.add(basic);
+	}
+
 	function makeText(x:Float, y:Float, w:Float, text:String, size:Int = 12, ?themed:Bool = true):FlxText
 	{
 		var txt:FlxText = new FlxText(x, y, w, text, size);
@@ -1476,12 +1483,18 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	function applyFontTo(basic:FlxBasic)
 	{
 		if(basic == null) return;
-		if(Std.isOfType(basic, PsychUIInputText)) return;
+		if(Std.isOfType(basic, PsychUIInputText))
+		{
+			var inp:PsychUIInputText = cast basic;
+			if(inp.textObj != null) inp.textObj.antialiasing = true;
+			return;
+		}
 
 		if(Std.isOfType(basic, FlxText))
 		{
 			var t:FlxText = cast basic;
 			t.font = uiFont;
+			t.antialiasing = true;
 			return;
 		}
 		if(Std.isOfType(basic, PsychUIBox))
@@ -1665,7 +1678,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		leftBarBg = makeRect(0, 0, LEFT_W, STAGE_H, FlxColor.WHITE, 1);
 		add(leftBarBg);
 		var labels:Array<String> = ['<', 'Undo', 'Redo', 'Fit', 'Menu'];
-		var funcs:Array<Void->Void> = [tryExit, undo, redo, function() setCameraView(!cameraViewMode), openMenu];
+		var funcs:Array<Void->Void> = [confirmExit, undo, redo, function() setCameraView(!cameraViewMode), openMenu];
 		var stepY:Float = (STAGE_H - 24 - 44) / (labels.length - 1);
 		for (i in 0...labels.length)
 		{
