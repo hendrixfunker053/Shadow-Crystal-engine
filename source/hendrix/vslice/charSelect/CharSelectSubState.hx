@@ -1,6 +1,5 @@
 package hendrix.vslice.charSelect;
 
-import hendrix.compatibility.funkin.VsliceAssets;
 import hendrix.compatibility.touch.TouchUtil;
 import hendrix.compatibility.touch.TouchZone;
 
@@ -41,6 +40,13 @@ import hendrix.compatibility.funkin.FunkinPath as Paths;
 
 class CharSelectSubState extends MusicBeatSubState
 {
+	/**
+	 * Lo activa el Freeplay clásico (states.FreeplayState con "Old Freeplay Menu") antes de abrir este
+	 * Character Select. Al salir, en vez de ir al Freeplay de V-Slice vuelve al clásico con el
+	 * personaje elegido (guardado en VsliceOptions.LAST_MOD).
+	 */
+	public static var returnToOldFreeplay:Bool = false;
+
 	var chrSelectCursor:FlxSprite;
 	var modSelector:ModSelector;
 
@@ -202,12 +208,12 @@ class CharSelectSubState extends MusicBeatSubState
 			gfChill.x += cutoutSize;
 			add(gfChill);
 
-			playerChillOut = new CharSelectPlayer(cutoutSize * 2, 0);
+			playerChillOut = new CharSelectPlayer(cutoutSize, 0);
 			playerChillOut.switchChar(character);
 			playerChillOut.visible = false;
 			add(playerChillOut);
 
-			playerChill = new CharSelectPlayer(cutoutSize * 2.5, 0);
+			playerChill = new CharSelectPlayer(cutoutSize, 0);
 			playerChill.switchChar(character);
 			add(playerChill);
 		}
@@ -359,13 +365,13 @@ class CharSelectSubState extends MusicBeatSubState
 		grpCursors.add(cursorBlue);
 		grpCursors.add(chrSelectCursor);
 
-		selectSound = FunkinSound.loadSound(VsliceAssets.sound('CS_select'), 0.7); // ? fix loaders
+		selectSound = FunkinSound.loadSound(Paths.sound('CS_select'), 0.7); // ? fix loaders
 		selectSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(selectSound);
 		FlxG.sound.list.add(selectSound);
 
-		unlockSound = FunkinSound.loadSound(VsliceAssets.sound('CS_unlock'), 0); // ? fix loaders
+		unlockSound = FunkinSound.loadSound(Paths.sound('CS_unlock'), 0); // ? fix loaders
 		unlockSound.pitch = 1;
 
 		unlockSound.play(true);
@@ -373,13 +379,13 @@ class CharSelectSubState extends MusicBeatSubState
 		FlxG.sound.defaultSoundGroup.add(unlockSound);
 		FlxG.sound.list.add(unlockSound);
 
-		lockedSound = FunkinSound.loadSound(VsliceAssets.sound('CS_locked'), 1); // ? fix loaders
+		lockedSound = FunkinSound.loadSound(Paths.sound('CS_locked'), 1); // ? fix loaders
 		lockedSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(lockedSound);
 		FlxG.sound.list.add(lockedSound);
 
-		staticSound = FunkinSound.loadSound(VsliceAssets.sound('static loop'), 0.6, true); // ? fix loaders
+		staticSound = FunkinSound.loadSound(Paths.sound('static loop'), 0.6, true); // ? fix loaders
 		staticSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(staticSound);
@@ -456,7 +462,7 @@ class CharSelectSubState extends MusicBeatSubState
 		blackScreen.y = -(FlxG.height * 0.5);
 		add(blackScreen);
 
-		introSound = FunkinSound.loadSound(VsliceAssets.sound('CS_Lights'), 0); // ? fix call
+		introSound = FunkinSound.loadSound(Paths.sound('CS_Lights'), 0); // ? fix call
 		introSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(introSound);
@@ -710,6 +716,10 @@ class CharSelectSubState extends MusicBeatSubState
 
 			member.x += grpIcons.x;
 			member.y += grpIcons.y;
+
+			// Los candados de la fila de abajo salían más bajos que su celda
+			if (member.ID == 1 && posY >= 2)
+				member.y += Lock.BOTTOM_ROW_OFFSET_Y;
 		}
 	}
 
@@ -787,6 +797,13 @@ class CharSelectSubState extends MusicBeatSubState
 			ease: FlxEase.backIn,
 			onComplete: function(_)
 			{
+				if (returnToOldFreeplay)
+				{
+					returnToOldFreeplay = false;
+					FlxTransitionableState.skipNextTransOut = true;
+					FlxG.switchState(new states.FreeplayState());
+					return;
+				}
 				if (!FlxG.random.bool(0.01))
 					FlxTransitionableState.skipNextTransOut = true; // ? a fix
 				FlxG.switchState(FreeplayState.build(null));
@@ -903,7 +920,7 @@ class CharSelectSubState extends MusicBeatSubState
 			if (controls.BACK)
 			{
 				wentBackToFreeplay = true;
-				FunkinSound.playOnce(VsliceAssets.sound('cancelMenu'));
+				FunkinSound.playOnce(Paths.sound('cancelMenu'));
 				FlxTween.tween(FlxG.sound.music, {volume: 0.0}, 0.7, {ease: FlxEase.quadInOut});
 				goToFreeplay();
 			}
@@ -1030,7 +1047,7 @@ class CharSelectSubState extends MusicBeatSubState
 
 			grpCursors.visible = false;
 
-			FunkinSound.playOnce(VsliceAssets.sound('CS_confirm')); // ? replace with FunkinSound call
+			FunkinSound.playOnce(Paths.sound('CS_confirm')); // ? replace with FunkinSound call
 
 			FlxTween.tween(FlxG.sound.music, {pitch: 0.1}, 1, {ease: FlxEase.quadInOut});
 			FlxTween.tween(FlxG.sound.music, {volume: 0.0}, 1.5, {ease: FlxEase.quadInOut});

@@ -40,4 +40,10 @@ class Lock extends FlxAtlasSprite
   /** Ajuste fino por si tu versión del atlas necesita moverlos un poco. */
   public static inline var OFFSET_X:Float = 230;
   public static inline var OFFSET_Y:Float = 110;
+
+  /**
+   * Ajuste extra (en px de juego) solo para la fila de abajo (candados 7, 8 y 9).
+   * Negativo = más arriba. Se aplica en CharSelectSubState.updateIconPositions().
+   */
+  public static inline var BOTTOM_ROW_OFFSET_Y:Float = -45;
 }

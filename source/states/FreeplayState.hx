@@ -163,6 +163,11 @@ class FreeplayState extends MusicBeatState
 		vSliceEnabled = !ClientPrefs.data.oldFreeplayMenu;
 		PlayState.isStoryMode = false;
 
+		// Freeplay clásico: el personaje activo es el que se eligió en el Character Select normal
+		// (hendrix.vslice.charSelect.CharSelectSubState), que lo guarda en VsliceOptions.LAST_MOD.
+		if (!vSliceEnabled)
+			selectedCharacter = hendrix.compatibility.VsliceOptions.LAST_MOD.char_name;
+
 		WeekData.reloadWeekFiles(false);
 		// The registry is mod-aware. Clear cached entries when returning from
 		// another mod so the new mod's player/style/album overrides take effect.
@@ -754,9 +759,26 @@ class FreeplayState extends MusicBeatState
 		}
 	}
 
+	function openNormalCharacterSelect():Void
+	{
+		persistentUpdate = false;
+		FlxG.sound.music?.fadeOut(0.5, 0);
+		FlxG.sound.play(Paths.sound('scrollMenu'));
+		hendrix.vslice.charSelect.CharSelectSubState.returnToOldFreeplay = true;
+		new FlxTimer().start(0.3, function(_) FlxG.switchState(new hendrix.vslice.charSelect.CharSelectSubState()));
+	}
+
 	function openVSliceCharacterSelect():Void
 	{
 		if (player.playingMusic || subState != null) return;
+
+		// Freeplay clásico: usa el mismo Character Select que el Freeplay normal y vuelve a este menú.
+		if (!vSliceEnabled)
+		{
+			openNormalCharacterSelect();
+			return;
+		}
+
 		if (vSliceCard != null) vSliceCard.enterCharSelect();
 		characterBeforeSelect = selectedCharacter;
 		vSliceCharSelectOpened = true;

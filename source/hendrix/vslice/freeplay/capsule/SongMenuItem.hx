@@ -466,14 +466,17 @@ class SongMenuItem extends FlxSpriteGroup
 	static var _weekFont:String = null;
 
 	/**
-	 * Busca la fuente YoureGone-Regular (la de V-Slice). Si el mod/proyecto no la trae,
-	 * usa vcr.ttf para que el texto siempre se vea.
+	 * Busca la fuente YoureGone-Regular (la de V-Slice) en los assets del proyecto: primero por
+	 * nombres conocidos dentro de fonts/ y, si no, recorre TODAS las fuentes empaquetadas y toma la
+	 * primera cuyo nombre (sin espacios, guiones ni apóstrofes) contenga "youregone".
+	 * Solo si no existe en ningún sitio usa vcr.ttf.
 	 */
 	static function weekFontPath():String
 	{
 		if (_weekFont != null)
 			return _weekFont;
-		for (name in ['YoureGone-Regular.ttf', 'YoureGone-Regular.otf', 'youregone-regular.ttf', 'YoureGone.ttf'])
+
+		for (name in ['YoureGone-Regular.ttf', 'YoureGone-Regular.otf', 'youregone-regular.ttf', 'YoureGone.ttf', 'YoureGone.otf'])
 		{
 			if (backend.Paths.fileExists('fonts/' + name, openfl.utils.AssetType.FONT))
 			{
@@ -481,6 +484,22 @@ class SongMenuItem extends FlxSpriteGroup
 				return _weekFont;
 			}
 		}
+
+		try
+		{
+			for (id in openfl.utils.Assets.list(openfl.utils.AssetType.FONT))
+			{
+				var clean:String = StringTools.replace(StringTools.replace(StringTools.replace(StringTools.replace(id.toLowerCase(), ' ', ''), '-', ''), '_', ''), "'", '');
+				if (clean.indexOf('youregone') != -1)
+				{
+					_weekFont = id;
+					return _weekFont;
+				}
+			}
+		}
+		catch (e:Dynamic) {}
+
+		trace('SongMenuItem: no se encontró YoureGone en los assets, usando vcr.ttf');
 		_weekFont = backend.Paths.font('vcr.ttf');
 		return _weekFont;
 	}

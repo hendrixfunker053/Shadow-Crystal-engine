@@ -1,5 +1,5 @@
 cd ~/Shadow-Crystal-engine
-unzip -o ~/storage/downloads/shadow-crystal-fixes8.zip -d .
+unzip -o ~/storage/downloads/shadow-crystal-fixes9.zip -d .
 git add -A
-git commit -m "Fix week text, candados, dificultades, espaciado de capsulas, old freeplay y quitar Old Character Select"
+git commit -m "Candados fila de abajo, personajes en widescreen, fuente YoureGone, old freeplay usa el character select normal"
 git push origin main

@@ -4,9 +4,19 @@ package hendrix.vslice.charSelect;
 import hendrix.funkin.FlxAtlasSprite;
 class CharSelectPlayer extends FlxAtlasSprite 
 {
+  /**
+   * Posición "de casa" del personaje. En widescreen es el recorte lateral (cutoutSize), así el
+   * personaje queda igual respecto al escenario que en 16:9. Antes updatePosition() ponía x = 0
+   * cada vez que se cambiaba de personaje y perdía ese desplazamiento.
+   */
+  public var baseX:Float = 0;
+  public var baseY:Float = 0;
+
   public function new(x:Float, y:Float)
   {
     super(x, y, null);
+    baseX = x;
+    baseY = y;
 
     onAnimationComplete.add(function(animLabel:String) { //? changed the hook here
       switch (animLabel)
@@ -50,13 +60,10 @@ class CharSelectPlayer extends FlxAtlasSprite
   {
     switch (str)
     {
-      case "bf":
-        x = 0;
-        y = 0;
-      case "pico":
-        x = 0;
-        y = 0;
       case "random":
+      default:
+        x = baseX;
+        y = baseY;
     }
   }
 
