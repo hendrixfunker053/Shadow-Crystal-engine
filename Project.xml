@@ -22,6 +22,11 @@
 	<!-- ______________________ PSYCH ENGINE CUSTOMIZATION ______________________ -->
 
 	<define name="MODS_ALLOWED" if="desktop || mobile" />
+
+	<!-- V-Slice port (source/hendrix): como se buscan los archivos.
+	     OPENFL_LOOKUP = assets embebidos de OpenFL; NATIVE_LOOKUP = carpeta del sistema (mods). -->
+	<define name="OPENFL_LOOKUP" />
+	<define name="NATIVE_LOOKUP" if="MODS_ALLOWED" />
 	<define name="HSCRIPT_ALLOWED" if="desktop || mobile" />
 	<define name="LUA_ALLOWED" if="desktop || mobile" />
 	<define name="ACHIEVEMENTS_ALLOWED" />
