@@ -2162,7 +2162,7 @@ class FreeplayState extends MusicBeatSubstate
 
 		capsuleOptionsMenu = new CapsuleOptionsMenu(this, cap.x + 175, cap.y + 115, instrumentalIds);
 		capsuleOptionsMenu.cameras = [funnyCam];
-		capsuleOptionsMenu.zIndex = 10000;
+		ZIndex.set(capsuleOptionsMenu, 10000);
 		add(capsuleOptionsMenu);
 
 		capsuleOptionsMenu.onConfirm = function(targetInstId:String)

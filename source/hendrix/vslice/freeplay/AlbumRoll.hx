@@ -210,7 +210,7 @@ class AlbumRoll extends FlxSpriteGroup
     });
     albumTitle.animation.play('idle');
 
-    albumTitle.zIndex = 1000;
+    ZIndex.set(albumTitle, 1000);
 
     if (_exitMovers != null) _exitMovers.set([albumTitle],
       {
