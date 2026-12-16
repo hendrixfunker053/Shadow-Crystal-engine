@@ -203,8 +203,10 @@ class GameOverSubstate extends MusicBeatSubstate
 				Mods.loadTopMod();
 				if (PlayState.isStoryMode)
 					MusicBeatState.switchState(new StoryMenuState());
-				else
+				else if (ClientPrefs.data.oldFreeplayMenu)
 					MusicBeatState.switchState(new FreeplayState());
+				else
+					MusicBeatState.switchState(hendrix.vslice.freeplay.FreeplayState.build(null));
 	
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				PlayState.instance.callOnScripts('onGameOverConfirm', [false]);

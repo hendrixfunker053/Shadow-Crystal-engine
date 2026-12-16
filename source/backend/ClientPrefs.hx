@@ -97,7 +97,6 @@ import states.TitleState;
 	// Shadow Crystal Options (old menus toggles)
 	public var oldStoryMenu:Bool = false;
 	public var oldModsMenu:Bool = false;
-	public var oldCharacterSelect:Bool = false;
 	public var oldFreeplayMenu:Bool = false;
 }
 

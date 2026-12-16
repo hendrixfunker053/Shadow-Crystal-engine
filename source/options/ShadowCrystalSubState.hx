@@ -31,12 +31,6 @@ class ShadowCrystalSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Old Character Select',
-			'If checked, disables the V-Slice Character Select overlay (classic Psych behavior).',
-			'oldCharacterSelect',
-			BOOL);
-		addOption(option);
-
 		super();
 	}
 }

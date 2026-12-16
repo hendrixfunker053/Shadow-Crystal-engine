@@ -429,6 +429,8 @@ class PauseSubState extends MusicBeatSubstate
 
 					if (PlayState.isStoryMode)
 						MusicBeatState.switchState(new StoryMenuState());
+					else if (ClientPrefs.data.oldFreeplayMenu)
+						MusicBeatState.switchState(new FreeplayState());
 					else
 						openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
 

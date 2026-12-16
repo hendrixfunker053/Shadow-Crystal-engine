@@ -1,0 +1,5 @@
+cd ~/Shadow-Crystal-engine
+unzip -o ~/storage/downloads/shadow-crystal-fixes8.zip -d .
+git add -A
+git commit -m "Fix week text, candados, dificultades, espaciado de capsulas, old freeplay y quitar Old Character Select"
+git push origin main

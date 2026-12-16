@@ -2613,7 +2613,10 @@ class PlayState extends MusicBeatState
 				#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
 				canResync = false;
-				openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
+				if (ClientPrefs.data.oldFreeplayMenu)
+					MusicBeatState.switchState(new FreeplayState());
+				else
+					openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				changedDifficulty = false;
 			}

@@ -52,6 +52,7 @@ class FreeplayState extends MusicBeatState
 	var vSliceCapsules:FlxTypedGroup<VSliceSongCapsule>;
 	var vSliceTitle:FlxText;
 	var vSliceHint:FlxText;
+	var oldCharButton:FlxText;
 	var activePlayer:VSlicePlayerData;
 	var activeStyle:VSliceFreeplayStyleData;
 	var albumCover:FlxSprite;
@@ -243,10 +244,13 @@ class FreeplayState extends MusicBeatState
 
 		// V-Slice player ownership rules: characters may show only their own
 		// tagged songs, or also unowned songs when showUnownedChars is enabled.
-		if (vSliceEnabled && activePlayer != null)
+		// En el Freeplay clásico (Old Freeplay Menu) también se cambia de personaje con TAB / tocando
+		// el icono, y la lista de canciones cambia con el personaje. Ahí las canciones sin dueño
+		// se muestran siempre, para que los mods sin metadata de V-Slice no queden vacíos.
+		if (activePlayer != null)
 		{
 			var playerId:String = activePlayer.id;
-			var showUnowned:Bool = activePlayer.showUnownedChars;
+			var showUnowned:Bool = vSliceEnabled ? activePlayer.showUnownedChars : true;
 			songs = songs.filter(function(song:SongMetadata)
 			{
 				var owner:String = song.meta.freeplayCharacter;
@@ -432,6 +436,8 @@ class FreeplayState extends MusicBeatState
 			"freeplay_tip",
 			"Press SPACE to listen to the Song / Press CTRL to open the Gameplay Changers Menu / Press RESET to Reset your Score and Accuracy."
 		);
+		if (!vSliceEnabled)
+			leText += Language.getPhrase("freeplay_tip_character", " / Press TAB to change character");
 		#end
 
 		bottomString = leText;
@@ -447,6 +453,16 @@ class FreeplayState extends MusicBeatState
 		bottomText.setFormat(Paths.font("vcr.ttf"), size, FlxColor.WHITE, CENTER);
 		bottomText.scrollFactor.set();
 		add(bottomText);
+
+		// Freeplay clásico: botón para cambiar de personaje (en móvil no hay TAB ni DJ al que tocar).
+		if (!vSliceEnabled)
+		{
+			oldCharButton = new FlxText(FlxG.width - 260, 8, 250, 'CHARACTER: ' + selectedCharacter.toUpperCase(), 18);
+			oldCharButton.setFormat(Paths.font("vcr.ttf"), 18, FlxColor.WHITE, RIGHT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			oldCharButton.borderSize = 1.5;
+			oldCharButton.scrollFactor.set();
+			add(oldCharButton);
+		}
 
 		player = new MusicPlayer(this);
 		add(player);
@@ -740,7 +756,7 @@ class FreeplayState extends MusicBeatState
 
 	function openVSliceCharacterSelect():Void
 	{
-		if (ClientPrefs.data.oldCharacterSelect || player.playingMusic || subState != null) return;
+		if (player.playingMusic || subState != null) return;
 		if (vSliceCard != null) vSliceCard.enterCharSelect();
 		characterBeforeSelect = selectedCharacter;
 		vSliceCharSelectOpened = true;
@@ -896,7 +912,7 @@ class FreeplayState extends MusicBeatState
 		#else
 		vSliceHint.text = 'Press [ TAB ] to change characters';
 		#end
-		vSliceHint.visible = !ClientPrefs.data.oldCharacterSelect;
+		vSliceHint.visible = true;
 		vSliceHint.y -= 100;
 		FlxTween.tween(vSliceHint, {y: vSliceHint.y + 100}, 0.8, {ease: FlxEase.quartOut});
 		add(vSliceHint);
@@ -1745,7 +1761,8 @@ class FreeplayState extends MusicBeatState
 		}
 
 		#if mobile
-		var tappedDJ:Bool = vSliceDJ != null && mobile.TouchInput.tappedOn(vSliceDJ, null, 20);
+		var tappedDJ:Bool = (vSliceDJ != null && mobile.TouchInput.tappedOn(vSliceDJ, null, 20))
+			|| (oldCharButton != null && mobile.TouchInput.tappedOn(oldCharButton, null, 20));
 		#else
 		var tappedDJ:Bool = false;
 		#end

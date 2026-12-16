@@ -24,9 +24,28 @@ class DifficultySprite extends FlxSprite
 		difficultyId = diffId;
 
 		var tex:FlxGraphic = null;
-		if (Paths.exists('images/freeplay/freeplayDifficulties/freeplay' + diffId + ".xml"))
+
+		// Los assets de V-Slice se llaman freeplayhard, freeplayeasy, etc. (en minúsculas),
+		// pero Psych guarda las dificultades como "Hard", "Easy"... En Android el sistema de
+		// archivos distingue mayúsculas, así que se prueba primero la versión en minúsculas.
+		var ids:Array<String> = [];
+		for (candidate in [diffId.toLowerCase(), diffId, diffId.toUpperCase()])
+			if (candidate != null && candidate.length > 0 && ids.indexOf(candidate) == -1)
+				ids.push(candidate);
+
+		var atlasId:String = null;
+		for (id in ids)
 		{
-			frames = Paths.getSparrowAtlas('freeplay/freeplayDifficulties/freeplay' + diffId,false);
+			if (Paths.exists('images/freeplay/freeplayDifficulties/freeplay' + id + ".xml"))
+			{
+				atlasId = id;
+				break;
+			}
+		}
+
+		if (atlasId != null)
+		{
+			frames = Paths.getSparrowAtlas('freeplay/freeplayDifficulties/freeplay' + atlasId, false);
 			animation.addByPrefix('idle', 'idle0', 24, true);
 			widthOffset = (frames.frames[0].frame.width / 2) - 20; // Animated offset
 			if (VsliceOptions.FLASHBANG)
@@ -34,13 +53,27 @@ class DifficultySprite extends FlxSprite
 		}
 		else
 		{
-			tex = Paths.noGpuImage('freeplay/freeplayDifficulties/freeplay' + diffId);
-			if (tex != null) widthOffset = (tex.width / 2) - 20; // standard offset
+			for (id in ids)
+			{
+				tex = Paths.noGpuImage('freeplay/freeplayDifficulties/freeplay' + id);
+				if (tex != null)
+				{
+					widthOffset = (tex.width / 2) - 20; // standard offset
+					break;
+				}
+			}
+
 			if (tex == null)
 			{
-				tex = Paths.noGpuImage('menudifficulties/' + diffId);
-				if (tex != null)
-					widthOffset = (tex.width / 2) - 80; // story texture offset
+				for (id in ids)
+				{
+					tex = Paths.noGpuImage('menudifficulties/' + id);
+					if (tex != null)
+					{
+						widthOffset = (tex.width / 2) - 80; // story texture offset
+						break;
+					}
+				}
 			}
 
 			if (tex == null)

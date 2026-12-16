@@ -30,5 +30,14 @@ class Lock extends FlxAtlasSprite
     }
 
     playAnimation("idle");
+
+    // Igual que funkin.ui.charSelect.Lock de V-Slice/Shadow Slice: el atlas del candado se dibuja
+    // desde su centro, así que sin este offset los candados salen corridos de su celda
+    // (derecha y abajo) y no coinciden con la cuadrícula de iconos.
+    offset.set(OFFSET_X, OFFSET_Y);
   }
+
+  /** Ajuste fino por si tu versión del atlas necesita moverlos un poco. */
+  public static inline var OFFSET_X:Float = 230;
+  public static inline var OFFSET_Y:Float = 110;
 }

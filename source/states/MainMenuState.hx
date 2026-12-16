@@ -678,7 +678,12 @@ class MainMenuState extends MusicBeatState
 				MainMenuData.goState('StoryMenuState', function() return new StoryMenuState());
 
 			case 'freeplay':
-				if (MainMenuData.overridden('FreeplayState'))
+				if (ClientPrefs.data.oldFreeplayMenu && !MainMenuData.overridden('FreeplayState'))
+				{
+					// Old Freeplay Menu: Freeplay clásico de Psych (con cambio de personaje)
+					MainMenuData.goState('FreeplayState', function() return new FreeplayState());
+				}
+				else if (MainMenuData.overridden('FreeplayState'))
 				{
 					MainMenuData.goState('FreeplayState', function() return hendrix.vslice.freeplay.FreeplayState.build());
 				}

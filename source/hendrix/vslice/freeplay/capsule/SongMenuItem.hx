@@ -11,6 +11,7 @@ import shaders.HSVShader;
 import shaders.GaussianBlurShader;
 import flixel.group.FlxGroup;
 import flixel.FlxSprite;
+import flixel.text.FlxText;
 import flixel.group.FlxSpriteGroup;
 import flixel.math.FlxPoint;
 import flixel.util.FlxTimer;
@@ -56,7 +57,7 @@ class SongMenuItem extends FlxSpriteGroup
 	var fakeRanking:FreeplayRank;
 	var fakeBlurredRanking:FreeplayRank;
 
-	public var txtWeek:AtlasText;
+	public var txtWeek:FlxText;
 
 	public var targetPos:FlxPoint = FlxPoint.get();
 
@@ -92,18 +93,17 @@ class SongMenuItem extends FlxSpriteGroup
 
 	public static function reloadGlobalItemData()
 	{
-		static_hsvShader = null;
-		gaussianBlur = null;
-		gaussianBlur_12 = null;
 		if (VsliceOptions.SHADERS)
 		{
-			// Cada shader va en su propio try: si uno falla, Freeplay sigue funcionando sin el.
-			try { static_hsvShader = new HSVShader(); }
-			catch (e:Dynamic) { trace('HSVShader no disponible: $e'); }
-			try { gaussianBlur = new GaussianBlurShader(1); }
-			catch (e:Dynamic) { trace('GaussianBlurShader no disponible: $e'); }
-			try { gaussianBlur_12 = new GaussianBlurShader(1.2); }
-			catch (e:Dynamic) { trace('GaussianBlurShader(1.2) no disponible: $e'); }
+			static_hsvShader = new HSVShader();
+			gaussianBlur = new GaussianBlurShader(1);
+			gaussianBlur_12 = new GaussianBlurShader(1.2);
+		}
+		else
+		{
+			static_hsvShader = null;
+			gaussianBlur = null;
+			gaussianBlur_12 = null;
 		}
 	}
 
@@ -447,11 +447,42 @@ class SongMenuItem extends FlxSpriteGroup
 				return;
 			remove(txtWeek);
 			txtWeek.destroy();
+			txtWeek = null;
 		}
 		if (newText == "")
 			return;
-		txtWeek = new AtlasText(298, 91, newText, AtlasFont.CAPSULE_TEXT);
+
+		// Igual que Shadow Slice (funkin.ui.freeplay.SongMenuItem.createWeekTextGraphic):
+		// fuente YoureGone-Regular, tamaño 20, color 0xFF21242E y escala 0.9.
+		// Es un FlxText normal, así que ya no agranda el tamaño del grupo de la cápsula.
+		txtWeek = new FlxText(291, 88, 0, newText);
+		txtWeek.setFormat(weekFontPath(), 20, 0xFF21242E);
+		txtWeek.scale.set(0.9, 0.9);
+		txtWeek.updateHitbox();
+		txtWeek.antialiasing = true;
 		add(txtWeek);
+	}
+
+	static var _weekFont:String = null;
+
+	/**
+	 * Busca la fuente YoureGone-Regular (la de V-Slice). Si el mod/proyecto no la trae,
+	 * usa vcr.ttf para que el texto siempre se vea.
+	 */
+	static function weekFontPath():String
+	{
+		if (_weekFont != null)
+			return _weekFont;
+		for (name in ['YoureGone-Regular.ttf', 'YoureGone-Regular.otf', 'youregone-regular.ttf', 'YoureGone.ttf'])
+		{
+			if (backend.Paths.fileExists('fonts/' + name, openfl.utils.AssetType.FONT))
+			{
+				_weekFont = backend.Paths.font(name);
+				return _weekFont;
+			}
+		}
+		_weekFont = backend.Paths.font('vcr.ttf');
+		return _weekFont;
 	}
 
 	var prevRating:Int = -1;
@@ -666,7 +697,9 @@ class SongMenuItem extends FlxSpriteGroup
 
 	public function intendedY(index:Float):Float
 	{
-		return index * ((height * animBox.realScaled) + 10) + 120;
+		// Se usa la altura de la cápsula y no la del grupo: así el texto de week
+		// (o cualquier hijo extra) ya no cambia el espaciado entre cápsulas.
+		return index * ((capsule.height * animBox.realScaled) + 10) + 120;
 	}
 
 	public function intendedX(index:Float):Float
