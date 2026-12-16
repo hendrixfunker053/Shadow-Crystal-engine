@@ -1,5 +1,6 @@
 package hendrix.vslice.charSelect;
 
+import hendrix.compatibility.funkin.VsliceAssets;
 import hendrix.compatibility.touch.TouchUtil;
 import hendrix.compatibility.touch.TouchZone;
 
@@ -358,13 +359,13 @@ class CharSelectSubState extends MusicBeatSubState
 		grpCursors.add(cursorBlue);
 		grpCursors.add(chrSelectCursor);
 
-		selectSound = FunkinSound.loadSound(Paths.sound('CS_select'), 0.7); // ? fix loaders
+		selectSound = FunkinSound.loadSound(VsliceAssets.sound('CS_select'), 0.7); // ? fix loaders
 		selectSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(selectSound);
 		FlxG.sound.list.add(selectSound);
 
-		unlockSound = FunkinSound.loadSound(Paths.sound('CS_unlock'), 0); // ? fix loaders
+		unlockSound = FunkinSound.loadSound(VsliceAssets.sound('CS_unlock'), 0); // ? fix loaders
 		unlockSound.pitch = 1;
 
 		unlockSound.play(true);
@@ -372,13 +373,13 @@ class CharSelectSubState extends MusicBeatSubState
 		FlxG.sound.defaultSoundGroup.add(unlockSound);
 		FlxG.sound.list.add(unlockSound);
 
-		lockedSound = FunkinSound.loadSound(Paths.sound('CS_locked'), 1); // ? fix loaders
+		lockedSound = FunkinSound.loadSound(VsliceAssets.sound('CS_locked'), 1); // ? fix loaders
 		lockedSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(lockedSound);
 		FlxG.sound.list.add(lockedSound);
 
-		staticSound = FunkinSound.loadSound(Paths.sound('static loop'), 0.6, true); // ? fix loaders
+		staticSound = FunkinSound.loadSound(VsliceAssets.sound('static loop'), 0.6, true); // ? fix loaders
 		staticSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(staticSound);
@@ -455,7 +456,7 @@ class CharSelectSubState extends MusicBeatSubState
 		blackScreen.y = -(FlxG.height * 0.5);
 		add(blackScreen);
 
-		introSound = FunkinSound.loadSound(Paths.sound('CS_Lights'), 0); // ? fix call
+		introSound = FunkinSound.loadSound(VsliceAssets.sound('CS_Lights'), 0); // ? fix call
 		introSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(introSound);
@@ -902,7 +903,7 @@ class CharSelectSubState extends MusicBeatSubState
 			if (controls.BACK)
 			{
 				wentBackToFreeplay = true;
-				FunkinSound.playOnce(Paths.sound('cancelMenu'));
+				FunkinSound.playOnce(VsliceAssets.sound('cancelMenu'));
 				FlxTween.tween(FlxG.sound.music, {volume: 0.0}, 0.7, {ease: FlxEase.quadInOut});
 				goToFreeplay();
 			}
@@ -1029,7 +1030,7 @@ class CharSelectSubState extends MusicBeatSubState
 
 			grpCursors.visible = false;
 
-			FunkinSound.playOnce(Paths.sound('CS_confirm')); // ? replace with FunkinSound call
+			FunkinSound.playOnce(VsliceAssets.sound('CS_confirm')); // ? replace with FunkinSound call
 
 			FlxTween.tween(FlxG.sound.music, {pitch: 0.1}, 1, {ease: FlxEase.quadInOut});
 			FlxTween.tween(FlxG.sound.music, {volume: 0.0}, 1.5, {ease: FlxEase.quadInOut});

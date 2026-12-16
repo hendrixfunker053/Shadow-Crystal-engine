@@ -65,6 +65,14 @@ class TouchButton extends FlxSpriteGroup
 		return value;
 	}
 
+	// Showing the group again must not bring back the text drawn over image buttons
+	override function set_visible(value:Bool):Bool
+	{
+		super.set_visible(value);
+		if (imageMode && label != null) label.visible = false;
+		return value;
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);

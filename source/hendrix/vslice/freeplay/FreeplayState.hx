@@ -1,5 +1,6 @@
 package hendrix.vslice.freeplay;
 
+import hendrix.compatibility.funkin.VsliceAssets;
 import hendrix.compatibility.touch.TouchUtil;
 
 import hendrix.vslice.freeplay.capsule.SongMenuItem;
@@ -195,6 +196,11 @@ class FreeplayState extends MusicBeatSubstate
 	var albumRoll:AlbumRoll;
 
 	var charSelectHint:FlxText;
+	#if mobile
+	/** Same touch area as V-Slice: the animate atlas has no reliable bounds. */
+	var djHitbox:flixel.FlxObject;
+	var overlayCam:FlxCamera;
+	#end
 
 	var letterSort:LetterSort;
 	var exitMovers:ExitMoverData = new Map();
@@ -286,6 +292,24 @@ class FreeplayState extends MusicBeatSubstate
 
 	var fadeShader:BlueFade = new BlueFade();
 
+	/**
+	 * First background that actually exists for this character. Newer funkin.assets
+	 * versions renamed `freeplayBGdad` to `freeplayBG<week>-<character>`.
+	 */
+	function resolveBackingKey():String
+	{
+		var keys:Array<String> = [];
+		if (styleData != null) keys.push(styleData.getBgAssetKey());
+		for (week in ['week1', 'weekend1'])
+			keys.push('freeplay/freeplayBG$week-$currentCharacterId');
+		keys.push('freeplay/freeplayBGweek1-bf');
+
+		for (key in keys)
+			if (key != null && Paths.fileExists('images/$key.png', openfl.utils.AssetType.IMAGE))
+				return key;
+		return 'freeplay/freeplayBGdad';
+	}
+
 	public var angleMaskShader:AngleMask = new AngleMask();
 
 	override function create():Void
@@ -339,7 +363,7 @@ class FreeplayState extends MusicBeatSubstate
 		charSelectHint = new FlxText(-40, 18, FlxG.width - 8 - 8, 'Press [ LOL ] to change characters', 32);
 
 		backingImage = new FlxSprite((backingCard?.pinkBack.width ?? 0) * 0.74,
-			0).loadGraphic(styleData == null ? 'freeplay/freeplayBGdad' : styleData.getBgAssetGraphic());
+			0).loadGraphic(Paths.image(resolveBackingKey()));
 
 		BPMCache.instance.clearCache(); // for good measure
 		// ? end of init
@@ -553,7 +577,7 @@ class FreeplayState extends MusicBeatSubstate
 		charSelectHint.alignment = CENTER;
 		charSelectHint.font = "5by7";
 		charSelectHint.color = 0xFF5F5F5F;
-		charSelectHint.text = controls.mobileC ? 'Tap the DJ or [ CHARACTER ] to change characters' : 'Press [ ${FunkinControls.FREEPLAY_CHAR_name()} ] to change characters'; // ?! ${controls.getDialogueNameFromControl(FREEPLAY_CHAR_SELECT, true)}
+		charSelectHint.text = controls.mobileC ? 'Tap the DJ to change characters' : 'Press [ ${FunkinControls.FREEPLAY_CHAR_name()} ] to change characters'; // ?! ${controls.getDialogueNameFromControl(FREEPLAY_CHAR_SELECT, true)}
 		charSelectHint.y -= 100;
 		FlxTween.tween(charSelectHint, {y: charSelectHint.y + 100}, 0.8, {ease: FlxEase.quartOut});
 
@@ -634,7 +658,7 @@ class FreeplayState extends MusicBeatSubstate
 			// that is, only if there's more than one song in the group!
 			if (grpCapsules.activeSongItems.length > 0)
 			{
-				FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
+				FunkinSound.playOnce(VsliceAssets.sound('scrollMenu'), 0.4);
 				curSelected = 1;
 				curSelectedFractal = 1;
 				changeSelection();
@@ -803,6 +827,7 @@ class FreeplayState extends MusicBeatSubstate
 		}
 
 		#if mobile
+		djHitbox = new flixel.FlxObject(CUTOUT_WIDTH * DJ_POS_MULTI, 320, 400, 400);
 		touchCam = new FlxCamera();
 		touchCam.bgColor = 0x00000000;
 		FlxG.cameras.add(touchCam, false);
@@ -1084,13 +1109,13 @@ class FreeplayState extends MusicBeatSubstate
 			switch (fromResultsParams?.newRank)
 			{
 				case SHIT:
-					FunkinSound.playOnce(Paths.sound('ranks/rankinbad'));
+					FunkinSound.playOnce(VsliceAssets.sound('ranks/rankinbad'));
 				case PERFECT:
-					FunkinSound.playOnce(Paths.sound('ranks/rankinperfect'));
+					FunkinSound.playOnce(VsliceAssets.sound('ranks/rankinperfect'));
 				case PERFECT_GOLD:
-					FunkinSound.playOnce(Paths.sound('ranks/rankinperfect'));
+					FunkinSound.playOnce(VsliceAssets.sound('ranks/rankinperfect'));
 				default:
-					FunkinSound.playOnce(Paths.sound('ranks/rankinnormal'));
+					FunkinSound.playOnce(VsliceAssets.sound('ranks/rankinnormal'));
 			}
 			rankCamera.zoom = 1.3;
 
@@ -1130,19 +1155,19 @@ class FreeplayState extends MusicBeatSubstate
 		switch (fromResultsParams?.newRank)
 		{
 			case SHIT:
-				FunkinSound.playOnce(Paths.sound('ranks/loss'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/loss'));
 			case GOOD:
-				FunkinSound.playOnce(Paths.sound('ranks/good'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/good'));
 			case GREAT:
-				FunkinSound.playOnce(Paths.sound('ranks/great'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/great'));
 			case EXCELLENT:
-				FunkinSound.playOnce(Paths.sound('ranks/excellent'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/excellent'));
 			case PERFECT:
-				FunkinSound.playOnce(Paths.sound('ranks/perfect'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/perfect'));
 			case PERFECT_GOLD:
-				FunkinSound.playOnce(Paths.sound('ranks/perfect'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/perfect'));
 			default:
-				FunkinSound.playOnce(Paths.sound('ranks/loss'));
+				FunkinSound.playOnce(VsliceAssets.sound('ranks/loss'));
 		}
 
 		FlxTween.tween(curCapsule, {"targetPos.x": originalPos.x, "targetPos.y": originalPos.y}, 0.5, {ease: FlxEase.expoOut});
@@ -1257,9 +1282,33 @@ class FreeplayState extends MusicBeatSubstate
 		});
 	}
 
+	/** Opens a Psych substate on top of every Freeplay camera, with touch gestures enabled. */
+	public function openOverlay(overlay:flixel.FlxSubState):Void
+	{
+		persistentUpdate = false;
+		#if mobile
+		touchPad.setEnabled(false);
+		mobile.TouchInput.blockGestures = false;
+		overlayCam = new FlxCamera();
+		overlayCam.bgColor = 0x00000000;
+		FlxG.cameras.add(overlayCam, false);
+		overlay.cameras = [overlayCam];
+		#else
+		overlay.cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
+		#end
+		openSubState(overlay);
+	}
+
 	override function closeSubState()
 	{
 		super.closeSubState();
+		#if mobile
+		if (overlayCam != null)
+		{
+			FlxG.cameras.remove(overlayCam);
+			overlayCam = null;
+		}
+		#end
 
 		controls.isInSubstate = true;
 		#if mobile
@@ -1281,13 +1330,13 @@ class FreeplayState extends MusicBeatSubstate
 		else
 		{
 			trace('Not enough characters unlocked to open character select!');
-			FunkinSound.playOnce(Paths.sound('cancelMenu'));
+			FunkinSound.playOnce(VsliceAssets.sound('cancelMenu'));
 			return;
 		}
 
 		busy = true;
 
-		FunkinSound.playOnce(Paths.sound('confirmMenu'));
+		FunkinSound.playOnce(VsliceAssets.sound('confirmMenu'));
 
 		if (dj != null)
 		{
@@ -1461,11 +1510,6 @@ class FreeplayState extends MusicBeatSubstate
 	{
 		super.update(elapsed);
 
-		// Si create() fallo a medias (p. ej. un asset faltante) estos objetos siguen en null:
-		// no seguimos con la logica para no encadenar un segundo crash "Null Object Reference".
-		if (fp == null || txtCompletion == null || grpCapsules == null)
-			return;
-
 		if (charSelectHint != null)
 		{
 			hintTimer += elapsed * 2;
@@ -1507,7 +1551,7 @@ class FreeplayState extends MusicBeatSubstate
 
 		if (!busy)
 		{
-			if (FunkinControls.FREEPLAY_CHAR #if mobile || touchPad?.buttonX.justPressed #end)
+			if (FunkinControls.FREEPLAY_CHAR)
 			{
 				tryOpenCharSelect();
 			} // ? Those are new too
@@ -1535,7 +1579,7 @@ class FreeplayState extends MusicBeatSubstate
 					curSng.songData.updateIsNewTag();
 					curSng.refreshDisplayDifficulty();
 				});
-				FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
+				FunkinSound.playOnce(VsliceAssets.sound('scrollMenu'), 0.4);
 			} // ? //!
 		}
 
@@ -1552,7 +1596,7 @@ class FreeplayState extends MusicBeatSubstate
 					curCapsule.favIconBlurred.visible = true;
 					curCapsule.favIcon.animation.play('fav');
 					curCapsule.favIconBlurred.animation.play('fav');
-					FunkinSound.playOnce(Paths.sound('fav'), 1);
+					FunkinSound.playOnce(VsliceAssets.sound('fav'), 1);
 					curCapsule.checkClip();
 					curCapsule.selected = curCapsule.selected; // set selected again, so it can run it's getter function to initialize movement
 					busy = true;
@@ -1574,7 +1618,7 @@ class FreeplayState extends MusicBeatSubstate
 				{
 					curCapsule.favIcon.animation.play('fav', true, true, 9);
 					curCapsule.favIconBlurred.animation.play('fav', true, true, 9);
-					FunkinSound.playOnce(Paths.sound('unfav'), 1);
+					FunkinSound.playOnce(VsliceAssets.sound('unfav'), 1);
 					new FlxTimer().start(0.2, _ ->
 					{
 						curCapsule.favIcon.visible = false;
@@ -1618,9 +1662,6 @@ class FreeplayState extends MusicBeatSubstate
 
 	function lerpScoreDisplays(elapsed:Float):Void
 	{
-		if (fp == null || txtCompletion == null)
-			return;
-
 		lerpScore = MathUtil.smoothLerp(lerpScore, intendedScore, elapsed, 0.5);
 		lerpCompletion = MathUtil.smoothLerp(lerpCompletion, intendedCompletion, elapsed, 0.5);
 
@@ -1688,7 +1729,7 @@ class FreeplayState extends MusicBeatSubstate
 		var tapX:Float = mobile.TouchInput.tapX;
 		var tapY:Float = mobile.TouchInput.tapY;
 
-		if (dj != null && mobile.TouchInput.overlapsScreen(dj, tapX, tapY, null, 20))
+		if (!fromCharSelect && mobile.TouchInput.overlapsScreen(djHitbox, tapX, tapY, funnyCam))
 		{
 			tryOpenCharSelect();
 			return;
@@ -1824,7 +1865,7 @@ class FreeplayState extends MusicBeatSubstate
 			if (dj != null)
 				dj.onIntroDone.removeAll();
 
-			FunkinSound.playOnce(Paths.sound('cancelMenu'));
+			FunkinSound.playOnce(VsliceAssets.sound('cancelMenu'));
 			FreeplayHelpers.exitFreeplay();
 
 			var longestTimer:Float = 0;
@@ -1951,7 +1992,7 @@ class FreeplayState extends MusicBeatSubstate
 		}
 		if(change != 0){
 			HapticUtil.vibrate(0, 0.01, 0.5, 0.1);
-			FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
+			FunkinSound.playOnce(VsliceAssets.sound('scrollMenu'), 0.4);
 		}
 
 		currentDifficulty = diffIdsCurrent[currentDifficultyIndex];
@@ -2123,7 +2164,7 @@ class FreeplayState extends MusicBeatSubstate
 			trace('No songs available!');
 			busy = false;
 			letterSort.inputEnabled = true;
-			FunkinSound.playOnce(Paths.sound('cancelMenu'));
+			FunkinSound.playOnce(VsliceAssets.sound('cancelMenu'));
 			return;
 		}
 
@@ -2227,7 +2268,7 @@ class FreeplayState extends MusicBeatSubstate
 		}
 
 		// Visual and audio effects.
-		FunkinSound.playOnce(Paths.sound('confirmMenu'));
+		FunkinSound.playOnce(VsliceAssets.sound('confirmMenu'));
 		if (dj != null)
 			dj.confirm();
 
@@ -2327,7 +2368,7 @@ class FreeplayState extends MusicBeatSubstate
 
 		if (!prepForNewRank && curSelected != prevSelected && change != 0){
 			HapticUtil.vibrate(0, 0.01, 0.5);
-			FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
+			FunkinSound.playOnce(VsliceAssets.sound('scrollMenu'), 0.4);
 		}
 
 		var daSongCapsule:SongMenuItem = curCapsule;

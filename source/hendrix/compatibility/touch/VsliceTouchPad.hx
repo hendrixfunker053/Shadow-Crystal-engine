@@ -32,8 +32,8 @@ class PadButton
 
 /**
  * Botones tactiles de Shadow Crystal para el Freeplay de V-Slice (reemplaza al touchPad de P-Slice):
- * Back (MobileButton.back), RESET, MODIFIERS, FAVORITE y CHARACTER. Misma API que usaba P-Slice:
- * buttonA/B/C/X/Y/F/Up/Down con justPressed/pressed. A/Up/Down no tienen boton: la seleccion se hace
+ * Back (MobileButton.back), RESET, MODIFIERS, y FAVORITE. Misma API que usaba P-Slice:
+ * buttonA/B/C/Y/F/Up/Down con justPressed/pressed. A/Up/Down no tienen boton: la seleccion se hace
  * arrastrando y tocando las capsulas.
  */
 class VsliceTouchPad extends FlxSpriteGroup
@@ -42,7 +42,6 @@ class VsliceTouchPad extends FlxSpriteGroup
 	public var resetButton:TouchButton;
 	public var modifiersButton:TouchButton;
 	public var favoriteButton:TouchButton;
-	public var charButton:TouchButton;
 
 	public var buttonA:PadButton = new PadButton();
 	public var buttonUp:PadButton = new PadButton();
@@ -51,7 +50,6 @@ class VsliceTouchPad extends FlxSpriteGroup
 	public var buttonC:PadButton;
 	public var buttonY:PadButton;
 	public var buttonF:PadButton;
-	public var buttonX:PadButton;
 
 	/** Cuanto se desplaza el pad al salir de pantalla (slide). */
 	static inline final HIDE_OFFSET:Float = 700;
@@ -59,7 +57,7 @@ class VsliceTouchPad extends FlxSpriteGroup
 	var padCamera:FlxCamera;
 	var slideTween:FlxTween;
 
-	public function new(?camera:FlxCamera, showCharacter:Bool = true)
+	public function new(?camera:FlxCamera)
 	{
 		super(0, 0);
 		padCamera = camera;
@@ -74,14 +72,11 @@ class VsliceTouchPad extends FlxSpriteGroup
 		resetButton = makeButton('freeplay_touch_reset', 'RESET', 'reset', backButton.x - 170, y);
 		modifiersButton = makeButton('freeplay_touch_changers', 'MODIFIERS', 'modifiers', resetButton.x - 170, y);
 		favoriteButton = makeButton('freeplay_touch_favorite', 'FAVORITE', null, modifiersButton.x - 170, y);
-		charButton = makeButton('freeplay_touch_character', 'CHARACTER', null, favoriteButton.x - 170, y);
-		charButton.visible = showCharacter;
 
 		buttonB = new PadButton(function() return mobile.TouchInput.buttonTapped(backButton));
 		buttonC = new PadButton(function() return modifiersButton.justTapped);
 		buttonY = new PadButton(function() return resetButton.justTapped);
 		buttonF = new PadButton(function() return favoriteButton.justTapped);
-		buttonX = new PadButton(function() return charButton.visible && charButton.justTapped);
 	}
 
 	function makeButton(phraseKey:String, label:String, image:Null<String>, x:Float, y:Float):TouchButton

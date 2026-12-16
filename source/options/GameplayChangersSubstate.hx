@@ -139,6 +139,19 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 		reloadCheckboxes();
 	}
 
+	#if mobile
+	var backButton:mobile.MobileButton;
+
+	override function create()
+	{
+		super.create();
+		// The menu that opened us may have left swipes/taps blocked
+		mobile.TouchInput.blockGestures = false;
+		backButton = mobile.MobileButton.back(cameras[0]);
+		add(backButton);
+	}
+	#end
+
 	var nextAccept:Int = 5;
 	var holdTime:Float = 0;
 	var holdValue:Float = 0;
@@ -150,11 +163,25 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 		if (controls.UI_DOWN_P)
 			changeSelection(1);
 
-		if (controls.BACK)
+		#if mobile
+		// Tapping another row selects it; tapping the selected one toggles it
+		if (nextAccept <= 0)
+		{
+			var row:Int = mobile.TouchInput.tappedRow(cast grpOptions.members);
+			if (row > -1 && row != curSelected)
+			{
+				mobile.TouchInput.consumeTap();
+				changeSelection(row - curSelected);
+			}
+		}
+		#end
+
+		if (controls.BACK #if mobile || mobile.TouchInput.buttonTapped(backButton) #end)
 		{
 			close();
 			ClientPrefs.saveSettings();
 			FlxG.sound.play(Paths.sound('cancelMenu'));
+			return;
 		}
 
 		if(nextAccept <= 0)

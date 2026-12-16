@@ -97,6 +97,15 @@
 	<assets path="vslice_assets/preload/images/digital_numbers.xml" rename="assets/shared/images/digital_numbers.xml" />
 	<assets path="vslice_assets/preload/images/digital_numbers_pico.png" rename="assets/shared/images/digital_numbers_pico.png" />
 	<assets path="vslice_assets/preload/images/digital_numbers_pico.xml" rename="assets/shared/images/digital_numbers_pico.xml" />
+	<!-- Fonts, sounds and music used by the V-Slice menus. Audio goes into its own "vslice"
+	     folder so it never overwrites Psych's files (see VsliceAssets.hx). -->
+	<assets path="vslice_assets/preload/images/fonts" rename="assets/shared/images/fonts" />
+	<assets path="vslice_assets/preload/sounds" rename="assets/shared/sounds/vslice" exclude="*.ogg" if="web"/>
+	<assets path="vslice_assets/preload/sounds" rename="assets/shared/sounds/vslice" exclude="*.mp3" unless="web"/>
+	<assets path="vslice_assets/preload/music/freeplayRandom" rename="assets/shared/music/vslice/freeplayRandom" exclude="*.ogg" if="web"/>
+	<assets path="vslice_assets/preload/music/freeplayRandom" rename="assets/shared/music/vslice/freeplayRandom" exclude="*.mp3" unless="web"/>
+	<assets path="vslice_assets/preload/music/stayFunky" rename="assets/shared/music/vslice/stayFunky" exclude="*.ogg" if="web"/>
+	<assets path="vslice_assets/preload/music/stayFunky" rename="assets/shared/music/vslice/stayFunky" exclude="*.mp3" unless="web"/>
 	<assets path="assets/shared" exclude="*.ogg" if="web"/>
 	<assets path="assets/shared" exclude="*.mp3" unless="web"/>
 	<assets path="assets/embed" exclude="*.ogg" if="web" embed="true"/>

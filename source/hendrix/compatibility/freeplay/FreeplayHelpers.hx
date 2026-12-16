@@ -170,12 +170,12 @@ class FreeplayHelpers
 
 	public inline static function openResetScoreState(state:FreeplayState, sng:FreeplaySongData, onScoreReset:() -> Void = null)
 	{
-		state.openSubState(new ResetScoreSubState(sng.songName, sng.loadAndGetDiffId(), sng.songCharacter, -1, onScoreReset));
+		state.openOverlay(new ResetScoreSubState(sng.songName, sng.loadAndGetDiffId(), sng.songCharacter, -1, onScoreReset));
 	}
 
 	public inline static function openGameplayChanges(state:FreeplayState)
 	{
-		state.openSubState(new GameplayChangersSubstate());
+		state.openOverlay(new GameplayChangersSubstate());
 	}
 
 	public static function loadDiffsFromWeek(songData:FreeplaySongData)

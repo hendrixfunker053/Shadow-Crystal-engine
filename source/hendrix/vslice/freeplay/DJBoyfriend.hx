@@ -1,5 +1,6 @@
 package hendrix.vslice.freeplay;
 
+import hendrix.compatibility.funkin.VsliceAssets;
 import hendrix.funkin.players.PlayerData.PlayerFreeplayDJData;
 import hendrix.compatibility.funkin.FunkinPath as Paths;
 
@@ -44,7 +45,7 @@ class FreeplayDJ extends FlxAtlasSprite
       {
         if (number == playableCharData.getCartoonSoundClickFrame())
         {
-          FunkinSound.playOnce(Paths.sound('remote_click'));
+          FunkinSound.playOnce(VsliceAssets.sound('remote_click'));
         }
         if (number == playableCharData.getCartoonSoundCartoonFrame())
         {
@@ -327,14 +328,14 @@ class FreeplayDJ extends FlxAtlasSprite
     if (cartoonSnd == null)
     {
       // tv is OFF, but getting turned on
-      FunkinSound.playOnce(Paths.sound('tv_on'), 1.0, function() {
+      FunkinSound.playOnce(VsliceAssets.sound('tv_on'), 1.0, function() {
         loadCartoon();
       });
     }
     else
     {
       // plays it smidge after the click
-      FunkinSound.playOnce(Paths.sound('channel_switch'), 1.0, function() {
+      FunkinSound.playOnce(VsliceAssets.sound('channel_switch'), 1.0, function() {
         cartoonSnd.destroy();
         loadCartoon();
       });
@@ -345,7 +346,8 @@ class FreeplayDJ extends FlxAtlasSprite
 
   function loadCartoon()
   {
-    cartoonSnd = FunkinSound.loadSound(Paths.sound(getRandomFlashToon()), 1.0, false, true, true, function() {
+    if (cartoonList.length == 0) return;
+    cartoonSnd = FunkinSound.loadSound(VsliceAssets.sound(getRandomFlashToon()), 1.0, false, true, true, function() {
       playFlashAnimation(playableCharData.getAnimationPrefix('cartoon'), true, false, false, 60);
     });
 
@@ -357,7 +359,15 @@ class FreeplayDJ extends FlxAtlasSprite
     cartoonSnd.time = FlxG.random.float(0, Math.max(cartoonSnd.length - (5 * Constants.MS_PER_SEC), 0.0));
   }
   //? cartoons are in "assets/shared/sounds"
-  final cartoonList:Array<String> = openfl.utils.Assets.list().filter(function(path) return path.startsWith("assets/shared/sounds/cartoons/"));
+  final cartoonList:Array<String> = listCartoons();
+
+  static function listCartoons():Array<String>
+  {
+    var all = openfl.utils.Assets.list();
+    var list = all.filter(function(path) return path.startsWith("assets/shared/sounds/vslice/cartoons/"));
+    if (list.length == 0) list = all.filter(function(path) return path.startsWith("assets/shared/sounds/cartoons/"));
+    return list;
+  }
 
   function getRandomFlashToon():String
   {
