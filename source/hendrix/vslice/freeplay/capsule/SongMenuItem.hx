@@ -92,17 +92,18 @@ class SongMenuItem extends FlxSpriteGroup
 
 	public static function reloadGlobalItemData()
 	{
+		static_hsvShader = null;
+		gaussianBlur = null;
+		gaussianBlur_12 = null;
 		if (VsliceOptions.SHADERS)
 		{
-			static_hsvShader = new HSVShader();
-			gaussianBlur = new GaussianBlurShader(1);
-			gaussianBlur_12 = new GaussianBlurShader(1.2);
-		}
-		else
-		{
-			static_hsvShader = null;
-			gaussianBlur = null;
-			gaussianBlur_12 = null;
+			// Cada shader va en su propio try: si uno falla, Freeplay sigue funcionando sin el.
+			try { static_hsvShader = new HSVShader(); }
+			catch (e:Dynamic) { trace('HSVShader no disponible: $e'); }
+			try { gaussianBlur = new GaussianBlurShader(1); }
+			catch (e:Dynamic) { trace('GaussianBlurShader no disponible: $e'); }
+			try { gaussianBlur_12 = new GaussianBlurShader(1.2); }
+			catch (e:Dynamic) { trace('GaussianBlurShader(1.2) no disponible: $e'); }
 		}
 	}
 

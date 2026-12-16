@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.widget.Toast;
 import java.io.File;
@@ -38,6 +39,21 @@ public class DataFolder
 
 				for (String manager : FILE_MANAGERS)
 					if (tryOpen(activity, folderUri, DocumentsContract.Document.MIME_TYPE_DIR, manager)) return;
+
+				// Respaldo: Media / External viven en el almacenamiento compartido, asi que el gestor de archivos
+				// del sistema puede abrirlos directamente con su proveedor (primary:<ruta relativa>).
+				try
+				{
+					String external = Environment.getExternalStorageDirectory().getAbsolutePath();
+					String path = target.getAbsolutePath();
+					if (path.startsWith(external + "/"))
+					{
+						Uri sharedUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + path.substring(external.length() + 1));
+						for (String manager : FILE_MANAGERS)
+							if (tryOpen(activity, sharedUri, DocumentsContract.Document.MIME_TYPE_DIR, manager)) return;
+					}
+				}
+				catch (Exception e) {}
 
 				for (String manager : FILE_MANAGERS)
 					if (tryOpen(activity, rootUri, "vnd.android.document/root", manager)) return;

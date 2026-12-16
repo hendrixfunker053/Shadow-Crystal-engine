@@ -110,7 +110,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	#end
 	static inline var MAX_ROWS:Int = 12;
 	#if mobile
-	static inline var TAP_PAD:Int = 8; // margen extra alrededor de cada boton (los dedos no son precisos)
+	static inline var TAP_PAD:Int = 18; // margen extra alrededor de cada boton (los dedos no son precisos)
 	#else
 	static inline var TAP_PAD:Int = 4;
 	#end
@@ -321,6 +321,8 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	var multiSelect:Bool = false;
 	var multiButton:TapBtn;
 	var pinchActive:Bool = false;
+	var pinchMaxFingers:Int = 0;
+	var panByTouch:Bool = false;
 	var pinchDist:Float = 0;
 	var pinchMidX:Float = 0;
 	var pinchMidY:Float = 0;
@@ -1127,13 +1129,6 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		spr.y = y;
 	}
 
-	/** Todo FlxText que entra al editor se dibuja suavizado (antialiasing), igual que en el resto del engine. */
-	override public function add(basic:FlxBasic):FlxBasic
-	{
-		if(basic != null && Std.isOfType(basic, FlxText)) cast(basic, FlxText).antialiasing = true;
-		return super.add(basic);
-	}
-
 	function makeText(x:Float, y:Float, w:Float, text:String, size:Int = 12, ?themed:Bool = true):FlxText
 	{
 		var txt:FlxText = new FlxText(x, y, w, text, size);
@@ -1483,18 +1478,12 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 	function applyFontTo(basic:FlxBasic)
 	{
 		if(basic == null) return;
-		if(Std.isOfType(basic, PsychUIInputText))
-		{
-			var inp:PsychUIInputText = cast basic;
-			if(inp.textObj != null) inp.textObj.antialiasing = true;
-			return;
-		}
+		if(Std.isOfType(basic, PsychUIInputText)) return;
 
 		if(Std.isOfType(basic, FlxText))
 		{
 			var t:FlxText = cast basic;
 			t.font = uiFont;
-			t.antialiasing = true;
 			return;
 		}
 		if(Std.isOfType(basic, PsychUIBox))
@@ -1678,7 +1667,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		leftBarBg = makeRect(0, 0, LEFT_W, STAGE_H, FlxColor.WHITE, 1);
 		add(leftBarBg);
 		var labels:Array<String> = ['<', 'Undo', 'Redo', 'Fit', 'Menu'];
-		var funcs:Array<Void->Void> = [confirmExit, undo, redo, function() setCameraView(!cameraViewMode), openMenu];
+		var funcs:Array<Void->Void> = [tryExit, undo, redo, function() setCameraView(!cameraViewMode), openMenu];
 		var stepY:Float = (STAGE_H - 24 - 44) / (labels.length - 1);
 		for (i in 0...labels.length)
 		{
@@ -3740,8 +3729,12 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		var my:Float = pointerY();
 		var overUI:Bool = mouseOverUI();
 
-		// botones propios (barra izquierda, rueda, chips...) y gestos de dos dedos
-		if(updateTaps(mx, my, overUI)) return;
+		// botones propios (barra izquierda, rueda, chips...) y gestos de dos dedos.
+		// La "X" del panel esta dibujada ENCIMA del panel: sin esta excepcion el panel se comia el toque
+		// (overUI = true) y la X nunca respondia.
+		var uiForTaps:Bool = overUI;
+		if(overUI && closeBoxBtn != null && closeBoxBtn.visible && tapHit(closeBoxBtn, mx, my)) uiForTaps = false;
+		if(updateTaps(mx, my, uiForTaps)) return;
 		if(handleGestures(overUI)) return;
 
 		var inStage:Bool = (!overUI && mx >= stageX && mx < stageX + stageW && my >= 0 && my < STAGE_H);
@@ -3780,6 +3773,7 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		if((FlxG.mouse.justPressedMiddle || FlxG.mouse.justPressedRight) && inStage && !cameraViewMode)
 		{
 			dragMode = DRAG_PAN;
+			panByTouch = false;
 			dragStartMX = mx;
 			dragStartMY = my;
 			panStartCX = viewCX;
@@ -3787,12 +3781,19 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		}
 		if(dragMode == DRAG_PAN)
 		{
-			if(FlxG.mouse.pressedMiddle || FlxG.mouse.pressedRight)
+			// Con el dedo (o clic izquierdo sobre una zona vacia) se mantiene el arrastre con el puntero normal;
+			// con el mouse se mantiene mientras siga pulsado el boton central/derecho.
+			var panHeld:Bool = panByTouch ? pointerPressed() : (FlxG.mouse.pressedMiddle || FlxG.mouse.pressedRight);
+			if(panHeld)
 			{
 				viewCX = panStartCX - (mx - dragStartMX) / camStage.zoom;
 				viewCY = panStartCY - (my - dragStartMY) / camStage.zoom;
 			}
-			else dragMode = DRAG_NONE;
+			else
+			{
+				dragMode = DRAG_NONE;
+				panByTouch = false;
+			}
 			return;
 		}
 
@@ -3842,8 +3843,14 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		if(pressed.length < 2)
 		{
 			// toque corto con dos dedos = deshacer
-			if(pinchActive && !pinchMoved && uiTime - pinchStartT < 0.3) undo();
+			// toque corto: dos dedos = deshacer, tres dedos = rehacer
+			if(pinchActive && !pinchMoved && uiTime - pinchStartT < 0.3)
+			{
+				if(pinchMaxFingers >= 3) redo();
+				else undo();
+			}
 			pinchActive = false;
+			pinchMaxFingers = 0;
 			return false;
 		}
 		if(overUI) return true;
@@ -3856,9 +3863,12 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		var midX:Float = (a.screenX + b.screenX) / 2;
 		var midY:Float = (a.screenY + b.screenY) / 2;
 
+		if(pressed.length > pinchMaxFingers) pinchMaxFingers = pressed.length;
+
 		if(!pinchActive)
 		{
 			pinchActive = true;
+			pinchMaxFingers = pressed.length;
 			pinchDist = dist;
 			pinchMidX = midX;
 			pinchMidY = midY;
@@ -3939,6 +3949,17 @@ class CameraEditorState extends MusicBeatState implements PsychUIEventHandler.Ps
 		}
 		if(ev != null && ev.type == CamEventType.FOCUS && cameraViewMode)
 			showOutput('Switch to Free View to drag the focus target.');
+
+		// Arrastrar con un dedo sobre una zona vacia del stage = mover la vista libre (antes solo se podia con 2 dedos)
+		if(!cameraViewMode)
+		{
+			dragMode = DRAG_PAN;
+			panByTouch = true;
+			dragStartMX = mx;
+			dragStartMY = my;
+			panStartCX = viewCX;
+			panStartCY = viewCY;
+		}
 	}
 
 	function startTimelineClick(mx:Float, my:Float)

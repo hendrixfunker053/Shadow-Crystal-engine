@@ -1,6 +1,7 @@
 package mobile;
 
 import flixel.FlxState;
+import flixel.math.FlxMath;
 import haxe.io.Bytes;
 import haxe.io.Path;
 import lime.utils.Assets as LimeAssets;
@@ -31,9 +32,23 @@ class CopyState extends FlxState
 
 	#if android
 	var nativeRunning:Bool = false;
+	var nativeCalls:Map<String, Dynamic> = new Map();
+
+	function nativeCall(name:String, signature:String):Dynamic
+	{
+		var key:String = name + signature;
+		if (!nativeCalls.exists(key))
+			nativeCalls.set(key, JNI.createStaticMethod('org/psychengine/mobile/AssetCopier', name, signature));
+		return nativeCalls.get(key);
+	}
 	#end
 
 	var loadingVisuals:LoadingScreenVisuals;
+	var elapsedTime:Float = 0;
+	var verifying:Bool = false;
+	var lastProgressAt:Float = 0;
+	var lastDone:Int = -1;
+	var shownProgress:Float = 0;
 
 	public static function needsCopy():Bool
 	{
@@ -112,8 +127,23 @@ class CopyState extends FlxState
 
 		#if android
 		stage = 'Copying from the APK';
-		JNI.createStaticMethod('org/psychengine/mobile/AssetCopier', 'start', '(Ljava/lang/String;)V')(StorageUtil.getGameDir());
-		nativeRunning = true;
+		try
+		{
+			JNI.createStaticMethod('org/psychengine/mobile/AssetCopier', 'start', '(Ljava/lang/String;)V')(StorageUtil.getGameDir());
+			nativeRunning = true;
+		}
+		catch (e:Dynamic)
+		{
+			// Si el copiador nativo no arranca, se salta directo a la verificacion en vez de quedarse parado.
+			trace('AssetCopier no disponible: $e');
+			failures.push('AssetCopier: $e');
+			Thread.create(function() {
+				verifyFromManifest();
+				mutex.acquire();
+				finished = true;
+				mutex.release();
+			});
+		}
 		#else
 		Thread.create(function() {
 			copyFromBundle();
@@ -207,11 +237,19 @@ class CopyState extends FlxState
 
 	function verifyFromManifest()
 	{
+		// Fase nueva: el contador se reinicia (antes se sumaba al de la copia y el progreso saltaba hacia atras)
+		mutex.acquire();
+		stage = 'Checking files';
+		verifying = true;
+		total = 0;
+		copied = 0;
+		mutex.release();
+
 		var missing:Array<String> = missingFiles();
 
 		mutex.acquire();
-		stage = 'Checking files';
-		total += missing.length;
+		total = missing.length;
+		copied = 0;
 		mutex.release();
 
 		for (id in missing)
@@ -274,6 +312,14 @@ class CopyState extends FlxState
 		throw error;
 	}
 
+	/** Acorta rutas largas con "..." en medio para que no se salgan de la pantalla. */
+	static function shortenPath(path:String, max:Int = 56):String
+	{
+		if (path == null || path.length <= max) return path;
+		var keep:Int = Std.int((max - 3) / 2);
+		return path.substr(0, keep) + '...' + path.substr(path.length - keep);
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
@@ -281,25 +327,41 @@ class CopyState extends FlxState
 		#if android
 		if (nativeRunning)
 		{
-			var copier:String = 'org/psychengine/mobile/AssetCopier';
-			var nativeTotal:Int = JNI.createStaticMethod(copier, 'getTotal', '()I')();
-			var nativeDone:Int = JNI.createStaticMethod(copier, 'getDone', '()I')();
-			var nativeFailed:Int = JNI.createStaticMethod(copier, 'getFailed', '()I')();
-			var current:String = JNI.createStaticMethod(copier, 'getCurrent', '()Ljava/lang/String;')();
-			mutex.acquire();
-			total = nativeTotal;
-			copied = nativeDone;
-			failed = nativeFailed;
-			currentFile = current == null ? '' : current;
-			mutex.release();
-
-			if (JNI.createStaticMethod(copier, 'isFinished', '()Z')() == true)
+			try
 			{
+				// Los metodos JNI se cachean: crearlos cada frame (4 veces) hacia caer los FPS de la pantalla de carga.
+				var nativeTotal:Int = nativeCall('getTotal', '()I')();
+				var nativeDone:Int = nativeCall('getDone', '()I')();
+				var nativeFailed:Int = nativeCall('getFailed', '()I')();
+				var current:String = nativeCall('getCurrent', '()Ljava/lang/String;')();
+				mutex.acquire();
+				total = nativeTotal;
+				copied = nativeDone;
+				failed = nativeFailed;
+				currentFile = current == null ? '' : current;
+				mutex.release();
+
+				if (nativeCall('isFinished', '()Z')() == true)
+				{
+					nativeRunning = false;
+					var list:String = nativeCall('getFailures', '()Ljava/lang/String;')();
+					if (list != null)
+						for (line in list.split('\n'))
+							if (line.length > 0) failures.push(line);
+					Thread.create(function() {
+						verifyFromManifest();
+						mutex.acquire();
+						finished = true;
+						mutex.release();
+					});
+				}
+			}
+			catch (e:Dynamic)
+			{
+				// Si el puente JNI falla a mitad, se sigue con la verificacion en vez de quedarse colgado
+				trace('AssetCopier JNI error: $e');
 				nativeRunning = false;
-				var list:String = JNI.createStaticMethod(copier, 'getFailures', '()Ljava/lang/String;')();
-				if (list != null)
-					for (line in list.split('\n'))
-						if (line.length > 0) failures.push(line);
+				failures.push('AssetCopier: $e');
 				Thread.create(function() {
 					verifyFromManifest();
 					mutex.acquire();
@@ -316,12 +378,41 @@ class CopyState extends FlxState
 		var errors:Int = failed;
 		var complete:Bool = finished;
 		var file:String = currentFile;
-		var label:String = stage;
+		var isVerifying:Bool = verifying;
 		mutex.release();
 
-		var progress:Float = all > 0 ? Math.min(1, done / all) : 0;
-		loadingVisuals.setProgress(progress);
-		loadingVisuals.setDetails('$label: $done / $all' + (errors > 0 ? ' ($errors failed)' : ''), file);
+		elapsedTime += elapsed;
+		if (done != lastDone)
+		{
+			lastDone = done;
+			lastProgressAt = elapsedTime;
+		}
+
+		var secs:String = Std.string(Math.floor(elapsedTime));
+		var errorText:String = errors > 0 ? '  -  $errors failed' : '';
+
+		if (all <= 0)
+		{
+			// Todavia no se sabe cuantos archivos hay (Android escanea el APK): modo indeterminado, sin "0 / 0"
+			loadingVisuals.setIndeterminate(true);
+			loadingVisuals.setDetails(isVerifying ? 'CHECKING FILES...' : 'PREPARING GAME FILES...',
+				(isVerifying ? 'Looking for missing files' : 'Scanning the installed package') + ' (' + secs + 's)');
+		}
+		else
+		{
+			var target:Float = Math.min(1, done / all);
+			// El stand avanza suave en vez de dar saltos
+			shownProgress = FlxMath.lerp(shownProgress, target, Math.min(1, elapsed * 10));
+			if (Math.abs(shownProgress - target) < 0.002) shownProgress = target;
+			loadingVisuals.setProgress(shownProgress);
+
+			var percent:Int = Std.int(Math.floor(target * 100));
+			var title:String = isVerifying ? 'CHECKING FILES' : 'COPYING GAME FILES';
+			var line:String = '$done / $all' + errorText + '  (' + secs + 's)';
+			var stalled:Bool = !complete && (elapsedTime - lastProgressAt) > 8;
+			loadingVisuals.setDetails('$title  $percent%',
+				(stalled ? 'Still working... ' : '') + line + (file.length > 0 ? '\n' + shortenPath(file) : ''));
+		}
 
 		if (complete && !leaving)
 		{

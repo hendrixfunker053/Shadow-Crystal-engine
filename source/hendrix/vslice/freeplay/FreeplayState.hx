@@ -263,14 +263,6 @@ class FreeplayState extends MusicBeatSubstate
 		}
 		currentCharacter = result;
 
-		// Sin datos de personaje no se puede abrir Freeplay: se avisa en vez de crashear con Null Object Reference
-		if (currentCharacter == null)
-		{
-			trace('Freeplay: no se pudo cargar el personaje "$currentCharacterId" (registry/players/*.json no encontrado)');
-			characterMissing = true;
-			return;
-		}
-
 		styleData = FreeplayStyleRegistry.instance.fetchEntry(currentCharacter.getFreeplayStyleID());
 		if (styleData == null)
 			styleData = FreeplayStyleRegistry.instance.fetchEntry("bf");
@@ -292,20 +284,12 @@ class FreeplayState extends MusicBeatSubstate
 		}
 	}
 
-	var characterMissing:Bool = false;
-
 	var fadeShader:BlueFade = new BlueFade();
 
 	public var angleMaskShader:AngleMask = new AngleMask();
 
 	override function create():Void
 	{
-		if (characterMissing)
-		{
-			// Mensaje claro en el crash handler con la causa real, en vez de un Null Object Reference mas adelante
-			controls.isInSubstate = false;
-			throw 'Freeplay: no se pudo cargar el personaje. ' + hendrix.funkin.players.PlayerRegistry.lastError;
-		}
 		// ? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
 		SongMenuItem.reloadGlobalItemData();
 		var saveBox = VsliceOptions.LAST_MOD;
@@ -1475,8 +1459,12 @@ class FreeplayState extends MusicBeatSubstate
 
 	override function update(elapsed:Float):Void
 	{
-		if (characterMissing || fp == null) return;
 		super.update(elapsed);
+
+		// Si create() fallo a medias (p. ej. un asset faltante) estos objetos siguen en null:
+		// no seguimos con la logica para no encadenar un segundo crash "Null Object Reference".
+		if (fp == null || txtCompletion == null || grpCapsules == null)
+			return;
 
 		if (charSelectHint != null)
 		{
@@ -1630,6 +1618,9 @@ class FreeplayState extends MusicBeatSubstate
 
 	function lerpScoreDisplays(elapsed:Float):Void
 	{
+		if (fp == null || txtCompletion == null)
+			return;
+
 		lerpScore = MathUtil.smoothLerp(lerpScore, intendedScore, elapsed, 0.5);
 		lerpCompletion = MathUtil.smoothLerp(lerpCompletion, intendedCompletion, elapsed, 0.5);
 

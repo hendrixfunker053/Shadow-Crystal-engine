@@ -914,11 +914,11 @@ class ModsMenuState extends MusicBeatState
 	}
 
 	/**
-	 * Abre la carpeta "mods" de la carpeta de juego REAL (la que usa el juego según el Storage Type):
-	 *  - Data:     <Android/data/paquete/files>/mods  -> se abre con DataFolder (el proveedor de documentos),
-	 *              porque Android 11+ no deja a los gestores de archivos entrar a Android/data.
-	 *  - Media / Obb / External: se abre la ruta directa con CoolUtil.openFolder.
-	 *  Si External está elegido pero no hay permiso, Storage.getDirFor() ya cae a la carpeta Data, y aquí se sigue ese mismo resultado.
+	 * Abre la carpeta "mods" de la carpeta de juego REAL, la que el juego usa segun el Storage Type de Mobile Options
+	 * (Data = Android/data, Media = Android/media, Obb = Android/obb, External = /storage/emulated/0/.ShadowCrystal).
+	 *
+	 * En Android el proveedor de documentos (DataFolder) siempre apunta a la carpeta del Storage Type activo,
+	 * asi que se usa en TODOS los tipos (antes solo en Data y en los demas se llamaba a explorer.exe, que no hace nada).
 	 */
 	function openModsFolder():Void
 	{
@@ -931,30 +931,13 @@ class ModsMenuState extends MusicBeatState
 				trace('created missing folder');
 				FileSystem.createDirectory(modFolder);
 			}
+			trace('Opening mods folder (${mobile.StorageUtil.getStorageType()}): $modFolder');
 
-			#if android
-			var inAppData:Bool = false;
-			try
-			{
-				var getDirPathFor = lime.system.JNI.createStaticMethod('org/psychengine/mobile/Storage', 'getDirPathFor', '(Ljava/lang/String;)Ljava/lang/String;');
-				var appDir:String = getDirPathFor('Data');
-				inAppData = haxe.io.Path.removeTrailingSlashes(appDir) == haxe.io.Path.removeTrailingSlashes(gameRoot);
-			}
-			catch(e:Dynamic) { trace('No se pudo leer la carpeta Data: $e'); }
-
-			if(inAppData)
-			{
-				try
-				{
-					var open = lime.system.JNI.createStaticMethod('org/psychengine/mobile/DataFolder', 'open', '(Ljava/lang/String;)V');
-					open('mods');
-					return;
-				}
-				catch(e:Dynamic) { trace('DataFolder.open falló, usando CoolUtil.openFolder: $e'); }
-			}
+			#if mobile
+			mobile.DataFolder.open('mods');
+			#else
+			CoolUtil.openFolder(modFolder, true);
 			#end
-
-			CoolUtil.openFolder(modFolder);
 		}
 		catch(e:Dynamic)
 		{

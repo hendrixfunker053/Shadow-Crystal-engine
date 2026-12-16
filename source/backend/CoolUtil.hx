@@ -131,7 +131,16 @@ class CoolUtil
 	}
 
 	inline public static function openFolder(folder:String, absolute:Bool = false) {
-		#if sys
+		#if mobile
+			// En Android/iOS no existe explorer.exe/xdg-open: se abre con el proveedor de documentos de la carpeta de juego activa.
+			var relative:String = folder;
+			if(absolute)
+			{
+				var root:String = haxe.io.Path.addTrailingSlash(mobile.StorageUtil.getGameDir());
+				if(relative.startsWith(root)) relative = relative.substr(root.length);
+			}
+			mobile.DataFolder.open(haxe.io.Path.removeTrailingSlashes(relative));
+		#elseif sys
 			if(!absolute) folder =  Sys.getCwd() + '$folder';
 
 			folder = folder.replace('/', '\\');

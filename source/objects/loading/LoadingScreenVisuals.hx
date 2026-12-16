@@ -6,12 +6,16 @@ import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.text.FlxText.FlxTextBorderStyle;
 import flixel.util.FlxColor;
-import flxanimate.FlxAnimate;
 import haxe.Json;
 
 /**
- * Shared visual layer for song loading and Android asset extraction.
- * Keeping both screens on this component prevents their art/layout from drifting.
+ * Capa visual compartida por la carga entre canciones (LoadingState) y la copia de archivos (CopyState).
+ *
+ * - El micro-stand se va "llenando" con el progreso.
+ * - Si todavia no se sabe el total (p. ej. Android esta escaneando los archivos del APK) se usa el modo
+ *   indeterminado: una franja que recorre el stand en vez de quedarse parado en "0 / 0".
+ * - BF/GF se escalan para que TODO su recorrido (salto incluido) quepa entre el borde superior y el stand:
+ *   ya no se quedan pegados arriba ni se cortan por abajo.
  */
 class LoadingScreenVisuals extends FlxSpriteGroup
 {
@@ -19,14 +23,17 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 	public var standFill:FlxSprite;
 	public var status:FlxText;
 	public var detail:FlxText;
+
 	var lastFillPct:Float = -1;
+	var indeterminate:Bool = false;
+	var sweepT:Float = 0;
 
 	/** @param showText true solo en la carga de archivos (CopyState); la carga entre canciones va sin texto. */
 	public function new(showText:Bool = false)
 	{
 		super();
 
-		var bg = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+		var bg:FlxSprite = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
 		bg.scale.set(FlxG.width, FlxG.height);
 		bg.updateHitbox();
 		add(bg);
@@ -40,9 +47,9 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			stand.setGraphicSize(standW);
 			stand.updateHitbox();
 			stand.color = 0xFF333333;
-			stand.x = FlxG.width - stand.width - FlxG.height * 0.27; // mas a la izquierda: BF/GF ya no se salen por el borde derecho
-			// El borde inferior VISIBLE del stand queda al 90% de la altura (antes se pasaba de la pantalla y BF/GF salian cortados)
+			stand.x = FlxG.width - stand.width - FlxG.height * 0.27;
 			stand.y = 0;
+			// El borde inferior VISIBLE del stand queda al 80% de la altura
 			stand.y = FlxG.height * 0.80 - measureStandBottom(stand);
 			add(stand);
 
@@ -56,6 +63,8 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		catch (e:Dynamic)
 		{
 			trace('Loading screen mic stand unavailable: ' + Std.string(e));
+			stand = null;
+			standFill = null;
 		}
 
 		var pick = pickLoadingCharacter();
@@ -66,25 +75,39 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			runner.animation.addByPrefix('run', 'run', 24, true);
 			runner.animation.play('run');
 			runner.antialiasing = true;
-			runner.scale.set(pick.scale, pick.scale);
-			// Origen y offset en (0,0): cada pixel del frame se dibuja en x + px*escala, y + py*escala sin importar
-			// el tamano de cada frame del atlas. Asi los pies de BF/GF quedan exactamente sobre el stand.
+			var scale:Float = pick.scale;
+			runner.scale.set(scale, scale);
+			// Origen y offset en (0,0): cada pixel del frame se dibuja en x + px*escala, y + py*escala.
 			runner.origin.set(0, 0);
 			runner.offset.set(0, 0);
-			var drawW:Float = runner.frameWidth * pick.scale;
+
 			if (stand != null)
 			{
-				// Los frames del atlas traen margen transparente: se mide el borde inferior visible
-				// (el punto mas bajo de toda la animacion) para que los pies queden sobre el stand.
-				var feetBottom:Float = measureRunnerFeet(runner);
 				var standTop:Float = measureStandTop(stand);
+				var range = measureRunnerRange(runner);
+				var margin:Float = FlxG.height * 0.04;
+				var avail:Float = standTop - margin;
+				var h:Float = range.bottom - range.top;
+				if (h > avail && h > 0)
+				{
+					// Todo el recorrido del sprite (salto incluido) debe caber sobre el stand.
+					var k:Float = avail / h;
+					scale *= k;
+					runner.scale.set(scale, scale);
+					range.top *= k;
+					range.bottom *= k;
+				}
+				var drawW:Float = runner.frameWidth * scale;
 				runner.x = stand.x + (stand.width - drawW) / 2 + pick.offsetX;
-				runner.y = standTop - feetBottom + pick.offsetY;
-				// Nunca dejar que la cabeza se salga por arriba
-				if (runner.y < FlxG.height * 0.02) runner.y = FlxG.height * 0.02;
+				runner.y = standTop - range.bottom + pick.offsetY;
 				// ...ni por los lados
 				var maxRight:Float = FlxG.width - FlxG.height * 0.03;
 				if (runner.x + drawW > maxRight) runner.x = maxRight - drawW;
+			}
+			else
+			{
+				runner.x = FlxG.width - runner.frameWidth * scale - FlxG.height * 0.1;
+				runner.y = FlxG.height * 0.2;
 			}
 			add(runner);
 		}
@@ -96,8 +119,9 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		}
 
 		var font:String = objects.quickpanel.QuickPanelButton.panelFont();
+		var textW:Float = FlxMath.bound(FlxG.width * 0.55, 200, FlxG.width);
 		var textSize:Int = Std.int(Math.max(22, FlxG.height * 0.04));
-		status = new FlxText(FlxG.height * 0.05, FlxG.height * 0.9, FlxG.width * 0.6, '', textSize);
+		status = new FlxText(FlxG.height * 0.05, FlxG.height * 0.84, textW, '', textSize);
 		status.setFormat(font, textSize, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		status.borderSize = 2;
 		status.antialiasing = true;
@@ -105,7 +129,7 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		add(status);
 
 		var detailSize:Int = Std.int(Math.max(14, FlxG.height * 0.022));
-		detail = new FlxText(FlxG.height * 0.05, FlxG.height * 0.9 + textSize * 1.4, FlxG.width * 0.6, '', detailSize);
+		detail = new FlxText(FlxG.height * 0.05, status.y + textSize * 1.5, textW, '', detailSize);
 		detail.setFormat(font, detailSize, 0xFFB8B8B8, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		detail.borderSize = 1;
 		detail.antialiasing = true;
@@ -113,16 +137,16 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 		add(detail);
 	}
 
-
-	/** Borde inferior (en px del sprite ya escalado) mas bajo de todos los frames de 'run'. */
-	function measureRunnerFeet(spr:FlxSprite):Float
+	/** Rango vertical visible (px ya escalados, desde spr.y) que recorre la animacion 'run' en todos sus frames. */
+	function measureRunnerRange(spr:FlxSprite):{top:Float, bottom:Float}
 	{
-		var fallback:Float = spr.height;
+		var fallback = {top: 0.0, bottom: spr.height};
 		try
 		{
 			var anim = spr.animation.getByName('run');
 			if (anim == null) return fallback;
 			var lowest:Float = 0;
+			var highest:Float = 1e9;
 			for (i in 0...anim.frames.length)
 			{
 				spr.animation.frameIndex = anim.frames[i];
@@ -130,13 +154,15 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 				var bmp = spr.framePixels;
 				if (bmp == null) continue;
 				var r = bmp.getColorBoundsRect(0xFF000000, 0x00000000, false);
-				if (r.width <= 0) continue;
-				// framePixels ya incluye el recorte del atlas (sourceSize): solo falta escalar
+				if (r.width <= 0 || r.height <= 0) continue;
 				var bottom:Float = (r.y + r.height) * spr.scale.y;
+				var top:Float = r.y * spr.scale.y;
 				if (bottom > lowest) lowest = bottom;
+				if (top < highest) highest = top;
 			}
 			spr.animation.play('run', true);
-			return lowest > 0 ? lowest : fallback;
+			if (lowest <= 0 || highest > lowest) return fallback;
+			return {top: highest, bottom: lowest};
 		}
 		catch (e:Dynamic)
 		{
@@ -164,8 +190,7 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 	{
 		try
 		{
-			var bmp = spr.pixels;
-			var r = bmp.getColorBoundsRect(0xFF000000, 0x00000000, false);
+			var r = spr.pixels.getColorBoundsRect(0xFF000000, 0x00000000, false);
 			if (r.width <= 0) return spr.y;
 			return spr.y + r.y * spr.scale.y;
 		}
@@ -223,10 +248,32 @@ class LoadingScreenVisuals extends FlxSpriteGroup
 			runner.origin.set(0, 0);
 			runner.offset.set(0, 0);
 		}
+
+		if (indeterminate && standFill != null)
+		{
+			// Franja de 30% que recorre el stand de izquierda a derecha mientras no hay total conocido
+			sweepT += elapsed * 0.7;
+			var p:Float = (sweepT % 1.3);
+			var seg:Float = 0.3;
+			var x0:Float = FlxMath.bound(p - seg, 0, 1) * standFill.frameWidth;
+			var x1:Float = FlxMath.bound(p, 0, 1) * standFill.frameWidth;
+			standFill.clipRect = new FlxRect(x0, 0, Math.max(0, x1 - x0), standFill.frameHeight);
+		}
+	}
+
+	/** Modo "no se cuantos son todavia": el stand anima una franja en vez de mostrar 0%. */
+	public function setIndeterminate(value:Bool):Void
+	{
+		if (indeterminate == value) return;
+		indeterminate = value;
+		lastFillPct = -1;
+		if (!value && standFill != null)
+			standFill.clipRect = new FlxRect(0, 0, 0, standFill.frameHeight);
 	}
 
 	public function setProgress(percent:Float):Void
 	{
+		setIndeterminate(false);
 		var pct:Float = FlxMath.bound(percent, 0, 1);
 		if (standFill == null || pct == lastFillPct) return;
 		lastFillPct = pct;
