@@ -489,7 +489,7 @@ class SongMenuItem extends FlxSpriteGroup
 		{
 			for (id in openfl.utils.Assets.list(openfl.utils.AssetType.FONT))
 			{
-				var clean:String = StringTools.replace(StringTools.replace(StringTools.replace(StringTools.replace(id.toLowerCase(), ' ', ''), '-', ''), '_', ''), "'", '');
+        var clean:String = id.toLowerCase().split(' ').join('').split('-').join('').split('_').join('').split("'").join('');
 				if (clean.indexOf('youregone') != -1)
 				{
 					_weekFont = id;
