@@ -3,7 +3,8 @@ package hendrix.compatibility;
 class VsliceOptions {
     public static var ALLOW_COLORING(get,never):Bool;    
     public static function get_ALLOW_COLORING():Bool {
-        return ClientPrefs.data.vsliceFreeplayColors;
+        // Low Quality ya NO quita el card/DJ: solo apaga el coloreado dinamico (tweens de color por cancion)
+        return ClientPrefs.data.vsliceFreeplayColors && !ClientPrefs.data.lowQuality;
     }
     public static var FLASHBANG(get,never):Bool;    
     public static function get_FLASHBANG():Bool {
@@ -16,6 +17,11 @@ class VsliceOptions {
     public static var LOW_QUALITY(get,never):Bool;    
     public static function get_LOW_QUALITY():Bool {
         return ClientPrefs.data.lowQuality;
+    }
+    /** Shaders costosos de freeplay (blur de capsulas/estrellas). Se apagan con Low Quality. */
+    public static var FX_SHADERS(get,never):Bool;
+    public static function get_FX_SHADERS():Bool {
+        return ClientPrefs.data.shaders && !ClientPrefs.data.lowQuality;
     }
     public static var CAM_ZOOMING(get,never):Bool;    
     public static function get_CAM_ZOOMING():Bool {

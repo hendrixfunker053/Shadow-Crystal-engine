@@ -718,8 +718,12 @@ class CharSelectSubState extends MusicBeatSubState
 			member.y += grpIcons.y;
 
 			// Los candados de la fila de abajo salían más bajos que su celda
-			if (member.ID == 1 && posY >= 2)
-				member.y += Lock.BOTTOM_ROW_OFFSET_Y;
+			if (member.ID == 1)
+			{
+				if (posY >= 2) member.y += Lock.BOTTOM_ROW_OFFSET_Y;
+				else if (posY == 0) member.y += Lock.TOP_ROW_OFFSET_Y;
+				else if (posX == 2) member.y += Lock.MID_RIGHT_OFFSET_Y;
+			}
 		}
 	}
 

@@ -51,9 +51,18 @@ class MusicBeatState extends FlxState
 	}
 
 	public static var timePassedOnState:Float = 0;
+	var hxcAnnounced:Bool = false;
 	override function update(elapsed:Float)
 	{
 		//everyStep();
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		if (!hxcAnnounced)
+		{
+			hxcAnnounced = true; // primer frame = el estado ya termino de crearse (onStateChangeEnd de V-Slice)
+			hendrix.hxc.HxcHandler.dispatch('modules', 'onStateChangeEnd', [{targetState: this}]);
+		}
+		hendrix.hxc.HxcHandler.dispatch('modules', 'onUpdate', [{elapsed: elapsed}]);
+		#end
 		var oldStep:Int = curStep;
 		timePassedOnState += elapsed;
 
@@ -182,6 +191,9 @@ class MusicBeatState extends FlxState
 	public var stages:Array<BaseStage> = [];
 	public function beatHit():Void
 	{
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		hendrix.hxc.HxcHandler.dispatch('modules', 'onBeatHit', [{beat: curBeat}]);
+		#end
 		//trace('Beat: ' + curBeat);
 		stagesFunc(function(stage:BaseStage) {
 			stage.curBeat = curBeat;

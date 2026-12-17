@@ -24,28 +24,12 @@ class DifficultySprite extends FlxSprite
 		difficultyId = diffId;
 
 		var tex:FlxGraphic = null;
-
-		// Los assets de V-Slice se llaman freeplayhard, freeplayeasy, etc. (en minúsculas),
-		// pero Psych guarda las dificultades como "Hard", "Easy"... En Android el sistema de
-		// archivos distingue mayúsculas, así que se prueba primero la versión en minúsculas.
-		var ids:Array<String> = [];
-		for (candidate in [diffId.toLowerCase(), diffId, diffId.toUpperCase()])
-			if (candidate != null && candidate.length > 0 && ids.indexOf(candidate) == -1)
-				ids.push(candidate);
-
-		var atlasId:String = null;
-		for (id in ids)
+		// En Android los archivos distinguen mayusculas: el id es "hard" pero el asset puede ser
+		// freeplayHard / freeplayhard. Se prueban todas las variantes antes de caer al sprite de story.
+		var resolved:String = resolveId(diffId);
+		if (Paths.exists('images/freeplay/freeplayDifficulties/freeplay' + resolved + ".xml"))
 		{
-			if (Paths.exists('images/freeplay/freeplayDifficulties/freeplay' + id + ".xml"))
-			{
-				atlasId = id;
-				break;
-			}
-		}
-
-		if (atlasId != null)
-		{
-			frames = Paths.getSparrowAtlas('freeplay/freeplayDifficulties/freeplay' + atlasId, false);
+			frames = Paths.getSparrowAtlas('freeplay/freeplayDifficulties/freeplay' + resolved,false);
 			animation.addByPrefix('idle', 'idle0', 24, true);
 			widthOffset = (frames.frames[0].frame.width / 2) - 20; // Animated offset
 			if (VsliceOptions.FLASHBANG)
@@ -53,27 +37,14 @@ class DifficultySprite extends FlxSprite
 		}
 		else
 		{
-			for (id in ids)
-			{
-				tex = Paths.noGpuImage('freeplay/freeplayDifficulties/freeplay' + id);
-				if (tex != null)
-				{
-					widthOffset = (tex.width / 2) - 20; // standard offset
-					break;
-				}
-			}
-
+			tex = Paths.exists('images/freeplay/freeplayDifficulties/freeplay' + resolved + '.png')
+				? Paths.noGpuImage('freeplay/freeplayDifficulties/freeplay' + resolved) : null;
+			if (tex != null) widthOffset = (tex.width / 2) - 20; // standard offset
 			if (tex == null)
 			{
-				for (id in ids)
-				{
-					tex = Paths.noGpuImage('menudifficulties/' + id);
-					if (tex != null)
-					{
-						widthOffset = (tex.width / 2) - 80; // story texture offset
-						break;
-					}
-				}
+				tex = Paths.noGpuImage('menudifficulties/' + diffId);
+				if (tex != null)
+					widthOffset = (tex.width / 2) - 80; // story texture offset
 			}
 
 			if (tex == null)
@@ -101,5 +72,17 @@ class DifficultySprite extends FlxSprite
 			difficultyColor = FlxColor.GRAY;
 		}
 		x = -((width / 2) - 106);
+	}
+
+	/** Devuelve la variante de mayusculas del id que realmente existe en disco (o el id tal cual). */
+	static function resolveId(id:String):String
+	{
+		var cap:String = id.charAt(0).toUpperCase() + id.substr(1).toLowerCase();
+		for (c in [id, id.toLowerCase(), cap, id.toUpperCase()])
+		{
+			var base:String = 'images/freeplay/freeplayDifficulties/freeplay' + c;
+			if (Paths.exists(base + '.xml') || Paths.exists(base + '.png')) return c;
+		}
+		return id;
 	}
 }
