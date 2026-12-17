@@ -1000,6 +1000,9 @@ class PlayState extends MusicBeatState
 
 	public function startCountdown()
 	{
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		hendrix.hxc.HxcHandler.dispatchAll('onCountdownStart', [{}]);
+		#end
 		if(startedCountdown) {
 			callOnScripts('onStartCountdown');
 			return false;
@@ -2510,6 +2513,9 @@ class PlayState extends MusicBeatState
 	public var transitioning = false;
 	public function endSong()
 	{
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		hendrix.hxc.HxcHandler.dispatchAll('onSongEnd', [{}]);
+		#end
 		//Should kill you if you tried to cheat
 		if(!startingSong)
 		{

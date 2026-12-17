@@ -237,6 +237,9 @@ class Mods
 		var list:Array<String> = Mods.parseList().enabled;
 		if(list != null && list[0] != null)
 			Mods.currentModDirectory = list[0];
+		#if HSCRIPT_ALLOWED
+		hendrix.hxc.HxcHandler.loadAll(); // scripts V-Slice (.hxc) de los mods activos
+		#end
 		#end
 	}
 }

@@ -93,7 +93,7 @@ class SongMenuItem extends FlxSpriteGroup
 
 	public static function reloadGlobalItemData()
 	{
-		if (VsliceOptions.SHADERS)
+		if (VsliceOptions.FX_SHADERS)
 		{
 			static_hsvShader = new HSVShader();
 			gaussianBlur = new GaussianBlurShader(1);

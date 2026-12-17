@@ -679,6 +679,39 @@ class StoryMenuState extends MusicBeatState
 	var lerpScore:Int = 0;
 	var intendedScore:Int = 0;
 
+	/**
+	 * Reaplica el orden actual de WeekData.weeksList (cambiado por un modulo .hxc) a las semanas
+	 * ya construidas: reordena loadedWeeks, los MenuItem y sus posiciones.
+	 */
+	public function hxcReorder():Void
+	{
+		if (loadedWeeks == null || grpWeekText == null || loadedWeeks.length == 0) return;
+		var current:WeekData = loadedWeeks[curWeek];
+		var oldOrder:Array<WeekData> = loadedWeeks.copy();
+		var oldItems:Array<MenuItem> = grpWeekText.members.copy();
+		var newLoaded:Array<WeekData> = [];
+		var newItems:Array<MenuItem> = [];
+		for (name in WeekData.weeksList)
+		{
+			var wd:WeekData = WeekData.weeksLoaded.get(name);
+			var idx:Int = oldOrder.indexOf(wd);
+			if (idx >= 0) { newLoaded.push(wd); newItems.push(oldItems[idx]); }
+		}
+		if (newLoaded.length != oldOrder.length) return;
+		loadedWeeks = newLoaded;
+		var y:Float = 0;
+		for (i => item in newItems)
+		{
+			item.ID = i;
+			item.targetY = y;
+			y += Math.max(item.height, 80) + 10;
+		}
+		grpWeekText.members = newItems;
+		var ni:Int = loadedWeeks.indexOf(current);
+		curWeek = ni >= 0 ? ni : 0;
+		changeWeek(0);
+	}
+
 	function changeWeek(change:Int = 0):Void
 	{
 		curWeek += change;

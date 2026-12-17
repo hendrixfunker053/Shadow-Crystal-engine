@@ -25,27 +25,16 @@ class DifficultySprite extends FlxSprite
 
 		var tex:FlxGraphic = null;
 
-		// Los assets de V-Slice se llaman freeplayhard, freeplayeasy, etc. (en minúsculas),
-		// pero Psych guarda las dificultades como "Hard", "Easy"... En Android el sistema de
-		// archivos distingue mayúsculas, así que se prueba primero la versión en minúsculas.
-		var ids:Array<String> = [];
-		for (candidate in [diffId.toLowerCase(), diffId, diffId.toUpperCase()])
-			if (candidate != null && candidate.length > 0 && ids.indexOf(candidate) == -1)
-				ids.push(candidate);
-
+		// Busca el sprite en la lista REAL de assets, sin importar mayusculas ni si es atlas (.xml) o imagen (.png).
+		// Asi funciona con freeplayhard / freeplayHard / freeplayHARD, y deja un trace con lo que encontro.
+		var found:{key:String, atlas:Bool} = findAsset(diffId);
+		var ids:Array<String> = [diffId.toLowerCase(), diffId];
 		var atlasId:String = null;
-		for (id in ids)
-		{
-			if (Paths.exists('images/freeplay/freeplayDifficulties/freeplay' + id + ".xml"))
-			{
-				atlasId = id;
-				break;
-			}
-		}
+		if (found != null && found.atlas) atlasId = found.key;
 
 		if (atlasId != null)
 		{
-			frames = Paths.getSparrowAtlas('freeplay/freeplayDifficulties/freeplay' + atlasId, false);
+			frames = Paths.getSparrowAtlas(atlasId, false);
 			animation.addByPrefix('idle', 'idle0', 24, true);
 			widthOffset = (frames.frames[0].frame.width / 2) - 20; // Animated offset
 			if (VsliceOptions.FLASHBANG)
@@ -53,14 +42,10 @@ class DifficultySprite extends FlxSprite
 		}
 		else
 		{
-			for (id in ids)
+			if (found != null && !found.atlas)
 			{
-				tex = Paths.noGpuImage('freeplay/freeplayDifficulties/freeplay' + id);
-				if (tex != null)
-				{
-					widthOffset = (tex.width / 2) - 20; // standard offset
-					break;
-				}
+				tex = Paths.noGpuImage(found.key);
+				if (tex != null) widthOffset = (tex.width / 2) - 20; // standard offset
 			}
 
 			if (tex == null)
@@ -101,5 +86,46 @@ class DifficultySprite extends FlxSprite
 			difficultyColor = FlxColor.GRAY;
 		}
 		x = -((width / 2) - 106);
+	}
+
+	/**
+	 * Replica DifficultySprite de V-Slice: busca images/freeplay/freeplay<id> (directo en freeplay/, no en
+	 * una subcarpeta) y, si no existe, va quitando sufijos del id ("hard-pico" -> "hard").
+	 * Compara ignorando mayusculas y acepta atlas (.xml) o imagen (.png). Devuelve la key sin "images/" ni extension.
+	 */
+	static function findAsset(diffId:String):Null<{key:String, atlas:Bool}>
+	{
+		// base (minusculas) -> {ruta real sin extension, atlas?}; el atlas tiene prioridad sobre la imagen
+		var table:Map<String, {key:String, atlas:Bool}> = [];
+		try
+		{
+			for (a in openfl.utils.Assets.list())
+			{
+				var low:String = a.toLowerCase();
+				var at:Int = low.indexOf('images/freeplay/');
+				if (at < 0 || low.length < 5) continue;
+				var ext:String = low.substr(low.length - 4);
+				if (ext != '.xml' && ext != '.png') continue;
+				var base:String = low.substring(low.lastIndexOf('/') + 1, low.length - 4);
+				if (base.indexOf('freeplay') != 0) continue;
+				var rel:String = a.substring(at + 'images/'.length, a.length - 4);
+				var prev = table.get(base);
+				if (prev == null || (ext == '.xml' && !prev.atlas)) table.set(base, {key: rel, atlas: ext == '.xml'});
+			}
+		}
+		catch (e:Dynamic) { trace('[DifficultySprite] no se pudo listar assets: ' + e); }
+
+		var id:String = diffId.toLowerCase();
+		while (true)
+		{
+			var hit = table.get('freeplay' + id);
+			if (hit != null) { trace('[DifficultySprite] ' + diffId + ' -> ' + hit.key); return hit; }
+			var parts:Array<String> = id.split('-');
+			parts.pop();
+			if (parts.length == 0) break;
+			id = parts.join('-');
+		}
+		trace('[DifficultySprite] ' + diffId + ' -> NO ENCONTRADO (usa sprite de story)');
+		return null;
 	}
 }

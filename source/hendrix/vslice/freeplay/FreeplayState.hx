@@ -325,8 +325,6 @@ class FreeplayState extends MusicBeatSubstate
 		{
 			switch (currentCharacterId)
 			{
-				case(VsliceOptions.LOW_QUALITY) => true:
-					backingCard = null;
 				#if (!LEGACY_PSYCH && HSCRIPT_ALLOWED)
 				case(LuaCard.hasCustomCard(currentCharacterId)) => true:
 					backingCard = new LuaCard(currentCharacter, currentCharacterId, stickerSubState == null);
@@ -438,8 +436,6 @@ class FreeplayState extends MusicBeatSubstate
 		if (currentCharacter?.getFreeplayDJData() != null)
 		{
 			ModsHelper.loadModDir(VsliceOptions.LAST_MOD.mod_dir); // ? make sure to load a mod dir of this character!
-			// ? Low quality. why we need him again?
-			if (!VsliceOptions.LOW_QUALITY)
 			{
 				dj = new FreeplayDJ((CUTOUT_WIDTH * DJ_POS_MULTI) + 640, 366, currentCharacter);
 				exitMovers.set([dj], {
@@ -455,19 +451,14 @@ class FreeplayState extends MusicBeatSubstate
 			}
 		}
 
-		if (!VsliceOptions.LOW_QUALITY)
-			backingImage.shader = angleMaskShader;
+		backingImage.shader = angleMaskShader;
 		backingImage.visible = false;
 
 		var blackOverlayBullshitLOLXD:FlxSprite = new FlxSprite(FlxG.width).makeGraphic(Std.int(backingImage.width), Std.int(backingImage.height), FlxColor.BLACK);
     	add(blackOverlayBullshitLOLXD); // used to mask the text lol!
 		blackOverlayBullshitLOLXD.shader = backingImage.shader;
 		// this makes the texture sizes consistent, for the angle shader
-		// ? For low quality it's the entire background
-		if (VsliceOptions.LOW_QUALITY)
-			backingImage.setGraphicSize(FlxG.width, FlxG.height);
-		else
-			backingImage.setGraphicSize(0, FlxG.height);
+		backingImage.setGraphicSize(0, FlxG.height);
 		blackOverlayBullshitLOLXD.setGraphicSize(0, FlxG.height);
 
 		backingImage.updateHitbox();
@@ -485,12 +476,10 @@ class FreeplayState extends MusicBeatSubstate
 			wait: 0.1
 		});
 
-		if(VsliceOptions.LOW_QUALITY) add(backingImage);
-
 		grpDifficulties = new FlxTypedSpriteGroup<DifficultySprite>(-300, 80);
 		add(grpDifficulties);
 
-		if(!VsliceOptions.LOW_QUALITY) add(backingImage);
+		add(backingImage);
 		// ? changed offset
 
 		blackOverlayBullshitLOLXD.shader = backingImage.shader;
@@ -2457,7 +2446,7 @@ class FreeplayState extends MusicBeatSubstate
 
 	public function tweenCurSongColor(daSongCapsule:SongMenuItem)
 	{ // H1
-		if (Std.isOfType(backingCard, BoyfriendCard))
+		if (VsliceOptions.ALLOW_COLORING && Std.isOfType(backingCard, BoyfriendCard))
 		{
 			var newColor:FlxColor = (curSelected == 0) ? 0xFFFFD863 : daSongCapsule.songData.color;
 			var bfCard = cast(backingCard, BoyfriendCard);
