@@ -13,7 +13,7 @@ import backend.vslice.VSliceMods.g;
  */
 class CharacterConverter
 {
-	static final RENDER_TYPES:Array<String> = ['sparrow', 'multisparrow', 'packer', 'animateatlas', 'multianimateatlas'];
+	static final RENDER_TYPES:Array<String> = ['sparrow', 'multisparrow', 'packer', 'animateatlas'];
 
 	/** Quita un prefijo de librería V-Slice ("shared:characters/x" -> "characters/x"). */
 	static function stripLib(p:String):String
@@ -48,10 +48,6 @@ class CharacterConverter
 				fps: Std.int(g(a, 'frameRate', 24)),
 				loop: g(a, 'looped', false),
 				indices: g(a, 'frameIndices', []),
-				// V-Slice animateatlas: 'framelabel' (etiqueta de la linea de tiempo) o 'symbol'
-				animType: g(a, 'animType', 'framelabel'),
-				// multianimateatlas: cada animacion puede venir de otro atlas
-				assetPath: ap,
 				offsets: g(a, 'offsets', [0, 0])
 			});
 		}
@@ -67,7 +63,6 @@ class CharacterConverter
 			scale: g(c, 'scale', 1),
 			sing_duration: Math.round(singTime / 1.1 * 10) / 10,
 			healthicon: icon,
-			render_type: renderType,
 			position: g(c, 'offsets', [0, 0]),
 			camera_position: g(c, 'cameraOffsets', [0, 0]),
 			flip_x: g(c, 'flipX', false),

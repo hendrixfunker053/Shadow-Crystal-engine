@@ -39,8 +39,6 @@ typedef AnimArray = {
 	var loop:Bool;
 	var indices:Array<Int>;
 	var offsets:Array<Int>;
-	var ?animType:String;
-	var ?assetPath:String;
 }
 
 class Character extends FlxSprite
@@ -238,8 +236,6 @@ class Character extends FlxSprite
 				{
 					if(animIndices != null && animIndices.length > 0)
 						atlas.anim.addBySymbolIndices(animAnim, animName, animIndices, animFps, animLoop);
-					else if(anim.animType == 'framelabel' && json.render_type == 'multianimateatlas')
-						atlas.anim.addByFrameLabel(animAnim, animName, animFps, animLoop); // V-Slice multianimateatlas
 					else
 						atlas.anim.addBySymbol(animAnim, animName, animFps, animLoop);
 				}

@@ -1,5 +1,5 @@
 cd ~/Shadow-Crystal-engine
-unzip -o ~/storage/downloads/shadow-crystal-fixes11.zip -d .
+unzip -o ~/storage/downloads/shadow-crystal-fixes9.zip -d .
 git add -A
-git commit -m "HXC: bridge Module/Story/Freeplay/PlayState, eventos de estado, reorden de weeks"
+git commit -m "Candados fila de abajo, personajes en widescreen, fuente YoureGone, old freeplay usa el character select normal"
 git push origin main

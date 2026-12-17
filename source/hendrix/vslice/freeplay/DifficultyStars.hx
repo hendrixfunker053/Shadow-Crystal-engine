@@ -39,7 +39,7 @@ class DifficultyStars extends FlxSpriteGroup
 
     stars.anim.play("diff stars");
     add(stars);
-    if(VsliceOptions.FX_SHADERS){
+    if(VsliceOptions.SHADERS){
 
       hsvShader = new HSVShader();
       stars.shader = hsvShader;

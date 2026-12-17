@@ -1000,9 +1000,6 @@ class PlayState extends MusicBeatState
 
 	public function startCountdown()
 	{
-		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
-		hendrix.hxc.HxcHandler.dispatchAll('onCountdownStart', [{}]);
-		#end
 		if(startedCountdown) {
 			callOnScripts('onStartCountdown');
 			return false;
@@ -2513,9 +2510,6 @@ class PlayState extends MusicBeatState
 	public var transitioning = false;
 	public function endSong()
 	{
-		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
-		hendrix.hxc.HxcHandler.dispatchAll('onSongEnd', [{}]);
-		#end
 		//Should kill you if you tried to cheat
 		if(!startingSong)
 		{
@@ -2619,7 +2613,10 @@ class PlayState extends MusicBeatState
 				#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 
 				canResync = false;
-				openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
+				if (ClientPrefs.data.oldFreeplayMenu)
+					MusicBeatState.switchState(new FreeplayState());
+				else
+					openSubState(new hendrix.vslice.StickerSubState(null, (sticker) -> hendrix.vslice.freeplay.FreeplayState.build(null, sticker)));
 				FlxG.sound.playMusic(Paths.music('freakyMenu'));
 				changedDifficulty = false;
 			}

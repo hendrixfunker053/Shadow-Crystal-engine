@@ -39,7 +39,7 @@ class CapsuleText extends FlxSpriteGroup
     whiteText.regenGraphic();
 
     blurredText = new FlxSprite().loadGraphic(whiteText.graphic);
-    if(VsliceOptions.FX_SHADERS && blurShader == null) blurShader = new GaussianBlurShader(1);
+    if(VsliceOptions.SHADERS && blurShader == null) blurShader = new GaussianBlurShader(1);
     blurredText.shader = blurShader;
     // whiteText.shader = new GaussianBlurShader(0.3);
     text = songTitle;
@@ -116,7 +116,7 @@ class CapsuleText extends FlxSpriteGroup
     whiteText.regenGraphic();
     blurredText.loadGraphic(whiteText.graphic);
     checkClipWidth();
-    if(VsliceOptions.FX_SHADERS)
+    if(VsliceOptions.SHADERS)
     whiteText.textField.filters = [
       new openfl.filters.GlowFilter(glowColor, 1, 5, 5, 210, BitmapFilterQuality.MEDIUM),
       // new openfl.filters.BlurFilter(5, 5, BitmapFilterQuality.LOW)

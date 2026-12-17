@@ -46,10 +46,4 @@ class Lock extends FlxAtlasSprite
    * Negativo = más arriba. Se aplica en CharSelectSubState.updateIconPositions().
    */
   public static inline var BOTTOM_ROW_OFFSET_Y:Float = -45;
-
-  /** Fila de arriba (candados 1, 2 y 3). Negativo = más arriba. */
-  public static inline var TOP_ROW_OFFSET_Y:Float = -22;
-
-  /** Candado a la derecha de BF (celda 6, fila del medio, columna derecha). */
-  public static inline var MID_RIGHT_OFFSET_Y:Float = -22;
 }

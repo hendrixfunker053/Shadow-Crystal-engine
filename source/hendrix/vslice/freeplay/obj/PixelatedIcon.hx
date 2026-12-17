@@ -28,7 +28,6 @@ class PixelatedIcon extends FlxFilteredSprite
     //60, 10
     //trace(char);
     if(char.startsWith("icon-")) char = char.replace("icon-","");
-    char = resolvePixelName(char);
     type = IconType.LEGACY;
     if(FunkinPath.exists('images/freeplay/icons/${char}pixel.png')){
       if(FunkinPath.exists('images/freeplay/icons/${char}pixel.xml')) type = ANIMATED;
@@ -91,46 +90,6 @@ class PixelatedIcon extends FlxFilteredSprite
     }
       animation.play("idle");
     
-  }
-
-  /**
-   * Alias de iconos de Psych -> nombre del icono pixel de V-Slice.
-   * Week 5 usa "parents-christmas" / "monster-christmas" y week 6 "senpai-angry", etc.
-   */
-  static final PIXEL_ALIASES:Map<String, String> = [
-    "parents-christmas" => "parents",
-    "parent-christmas" => "parents",
-    "mom-car" => "mom",
-    "monster-christmas" => "monster",
-    "senpai-angry" => "senpai",
-    "spirit" => "spirit",
-    "bf-pixel" => "bf",
-    "bf-old" => "bf",
-    "dad" => "dad",
-    "gf-christmas" => "gf",
-    "gf-pixel" => "gf"
-  ];
-
-  static function resolvePixelName(char:String):String
-  {
-    var tries:Array<String> = [];
-    if (PIXEL_ALIASES.exists(char)) tries.push(PIXEL_ALIASES.get(char));
-    tries.push(char);
-    // Quita sufijos uno por uno: "parents-christmas" -> "parents", "bf-holding-gf" -> "bf"
-    var base:String = char;
-    while (base.lastIndexOf("-") > 0)
-    {
-      base = base.substr(0, base.lastIndexOf("-"));
-      tries.push(base);
-      if (PIXEL_ALIASES.exists(base)) tries.push(PIXEL_ALIASES.get(base));
-    }
-    for (t in tries)
-    {
-      if (FunkinPath.exists('images/freeplay/icons/${t}pixel.png')) return t;
-      var low:String = t.toLowerCase();
-      if (low != t && FunkinPath.exists('images/freeplay/icons/${low}pixel.png')) return low;
-    }
-    return char; // sin icono pixel: cae al icono legacy de Psych
   }
 }
 enum IconType {
