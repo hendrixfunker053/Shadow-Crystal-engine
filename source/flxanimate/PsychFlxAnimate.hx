@@ -136,6 +136,27 @@ class PsychFlxAnimate extends OriginalFlxAnimate
 		return frames;
 	}
 
+	/**
+	 * Activa/desactiva la aproximacion de HARDLIGHT/OVERLAY (OpenFL no los soporta en GPU). Ver BlendShaders.hx.
+	 * OVERLAY se trata como HARDLIGHT: el resultado es muy cercano cuando la capa esta cerca del gris 50%.
+	 */
+	public static var softBlend:Bool = true;
+
+	override function drawLimb(limb:flixel.graphics.frames.FlxFrame, _matrix:flixel.math.FlxMatrix, ?colorTransform:openfl.geom.ColorTransform = null, filterin:Bool = false, ?blendMode:openfl.display.BlendMode, ?scrollFactor:FlxPoint = null, cameras:Array<flixel.FlxCamera> = null)
+	{
+		if (softBlend && (blendMode == openfl.display.BlendMode.HARDLIGHT || blendMode == openfl.display.BlendMode.OVERLAY))
+		{
+			var prev = this.shader;
+			this.shader = BlendShaders.hardLightMultiply;
+			super.drawLimb(limb, _matrix, colorTransform, filterin, openfl.display.BlendMode.MULTIPLY, scrollFactor, cameras);
+			this.shader = BlendShaders.hardLightScreen;
+			super.drawLimb(limb, _matrix, colorTransform, filterin, openfl.display.BlendMode.SCREEN, scrollFactor, cameras);
+			this.shader = prev;
+			return;
+		}
+		super.drawLimb(limb, _matrix, colorTransform, filterin, blendMode, scrollFactor, cameras);
+	}
+
 	override function draw()
 	{
 		if(anim.curInstance == null || anim.curSymbol == null) return;
