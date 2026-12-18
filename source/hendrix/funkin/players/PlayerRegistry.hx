@@ -47,25 +47,25 @@ class PlayerRegistry extends PsliceRegistry{
     
     // return ALL characters avaliable (from current mod)
     public function listEntryIds():Array<String> {
-        if(ModsHelper.getActiveMod() == ""){
-            var allJsons:Array<String> = [];
-            var registry_mods = ModsHelper.getModsWithPlayersRegistry();
-            var globalMods = ModsHelper.getGlobalMods().filter(s -> registry_mods.contains(s));
-            for(mod in globalMods){
-                ModsHelper.loadModDir(mod);
-                allJsons.pushMany(listJsons());
-            }
-            ModsHelper.loadModDir("");
-            #if LEGACY_PSYCH
-            var basedCharFiles = NativeFileSystem.readDirectory("assets/registry/players");
-            #else
-            var basedCharFiles = NativeFileSystem.readDirectory("assets/shared/registry/players");
-            #end
-            allJsons.pushMany(basedCharFiles
-                .filter(s -> s.endsWith(".json")).map(s -> s.substr(0,s.length-5)));
-            return allJsons;
+        var allJsons:Array<String> = [];
+        var previous:String = ModsHelper.getActiveMod();
+        // Todo mod habilitado que tenga registry/players aporta personajes (no solo los "runsGlobally"),
+        // y el mod activo siempre se incluye. FunkinPath.getPath ya resuelve registry/ en cualquier mod habilitado.
+        var registry_mods = ModsHelper.getModsWithPlayersRegistry();
+        for(mod in registry_mods){
+            ModsHelper.loadModDir(mod);
+            for(id in listJsons()) if(!allJsons.contains(id)) allJsons.push(id);
         }
-        else return listJsons();
+        ModsHelper.loadModDir("");
+        #if LEGACY_PSYCH
+        var basedCharFiles = NativeFileSystem.readDirectory("assets/registry/players");
+        #else
+        var basedCharFiles = NativeFileSystem.readDirectory("assets/shared/registry/players");
+        #end
+        for(s in basedCharFiles.filter(s -> s.endsWith(".json")).map(s -> s.substr(0,s.length-5)))
+            if(!allJsons.contains(s)) allJsons.push(s);
+        ModsHelper.loadModDir(previous);
+        return allJsons;
     }
     // This is only used to check if we should allow the player to open charSelect
     public function countUnlockedCharacters():Int {

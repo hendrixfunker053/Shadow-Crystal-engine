@@ -14,6 +14,9 @@ class FunkinPath {
         var curMod = Mods.currentModDirectory;
         var modsToCheck = Mods.getGlobalMods().copy();
         if(curMod != null && curMod != '') modsToCheck.insert(0,curMod);
+        // registry/ (players, styles, albums, cards) se resuelve por id: cualquier mod habilitado puede aportarlo
+        if(path.indexOf('registry/') == 0)
+            for(m in Mods.parseList().enabled) if(!modsToCheck.contains(m)) modsToCheck.push(m);
 
         for (name in modsToCheck){
             var testPath = 'mods/$name/$path';
