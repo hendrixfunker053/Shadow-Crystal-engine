@@ -2369,6 +2369,7 @@ class FreeplayState extends MusicBeatSubstate
 			// intendedCompletion = Highscore.getRating(daSongCapsule.songData.songId, diffId);
 			diffIdsCurrent = daSongCapsule.songData.songDifficulties;
 			rememberedSongId = daSongCapsule.songData.songId;
+			backingCard?.setSongTexts(rememberedSongId);
 			changeDiff();
 		}
 		else
@@ -2377,6 +2378,7 @@ class FreeplayState extends MusicBeatSubstate
 			intendedCompletion = 0.0;
 			diffIdsCurrent = diffIdsTotal;
 			rememberedSongId = null;
+			backingCard?.setSongTexts(null);
 			rememberedDifficulty = Constants.DEFAULT_DIFFICULTY;
 			albumRoll.albumId = null;
 		}

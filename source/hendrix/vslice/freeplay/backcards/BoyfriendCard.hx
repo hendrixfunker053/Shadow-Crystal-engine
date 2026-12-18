@@ -2,6 +2,7 @@ package hendrix.vslice.freeplay.backcards;
 
 import hendrix.compatibility.freeplay.FreeplayHelpers;
 import hendrix.compatibility.VsliceOptions;
+import hendrix.vslice.freeplay.FreeplayTexts;
 import hendrix.vslice.freeplay.pslice.FreeplayColorTweener;
 import flixel.FlxSprite;
 import flixel.tweens.FlxEase;
@@ -88,6 +89,23 @@ class BoyfriendCard extends BackingCard
     moreWays2 = new BGScrollingText(0, 397, currentCharacter.getFreeplayDJText(2), FlxG.width, true, 43);
     txtNuts = new BGScrollingText(0, 285, currentCharacter.getFreeplayDJText(3), FlxG.width / 2, true, 43);
     funnyScroll3 = new BGScrollingText(0, orangeBackShit.y + 10, currentCharacter.getFreeplayDJText(1), FlxG.width / 2, 60);
+  }
+
+  var _lastTextSong:Null<String> = null;
+  var _textSet:Bool = false;
+
+  /** Cambia las 3 lineas del fondo segun la cancion (registry del personaje > tabla del code > texto base). */
+  public override function setSongTexts(songId:Null<String>):Void
+  {
+    if (_textSet && songId == _lastTextSong) return;
+    _textSet = true;
+    _lastTextSong = songId;
+    var t1:String = FreeplayTexts.resolve(playable, 1, songId);
+    var t2:String = FreeplayTexts.resolve(playable, 2, songId);
+    var t3:String = FreeplayTexts.resolve(playable, 3, songId);
+    for (t in [funnyScroll, funnyScroll2, funnyScroll3]) if (t != null) t.updateText(t1);
+    for (t in [moreWays, moreWays2]) if (t != null) t.updateText(t2);
+    if (txtNuts != null) txtNuts.updateText(t3);
   }
 
   public override function init():Void

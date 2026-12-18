@@ -94,6 +94,9 @@ class PlayerFreeplayDJData
 
 	var text3:String = "PROTECT YO NUTS";
 
+	/** Textos del fondo por cancion: { "songId": { "text1": "..", "text2": "..", "text3": ".." } } */
+	var songTexts:Dynamic = null;
+
 	@:jignored
 	var animationMap:Map<String, AnimationData>;
 

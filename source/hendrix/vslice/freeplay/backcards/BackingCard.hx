@@ -30,10 +30,17 @@ class BackingCard extends FlxSpriteGroup
 
   public var instance:FreeplayState;
 
+  /** Personaje jugable de la tarjeta (para leer sus textos del registry). */
+  public var playable:PlayableCharacter;
+
+  /** Se llama al cambiar de cancion en el freeplay. `null` = sin cancion (Random). */
+  public function setSongTexts(songId:Null<String>):Void {}
+
   public function new(currentCharacter:PlayableCharacter, ?_instance:FreeplayState)
   {
     super();
 
+    playable = currentCharacter;
     if (_instance != null) instance = _instance;
 
     var bitmap = BitmapUtil.scalePartByWidth(Paths.noGpuImage('freeplay/cardGlow').bitmap, FreeplayState.CUTOUT_WIDTH);
