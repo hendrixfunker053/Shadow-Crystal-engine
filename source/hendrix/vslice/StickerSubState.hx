@@ -392,7 +392,7 @@ class StickerSprite extends FlxSprite
   public var timing:Float = 0;
   var stickerPath:String;
   public function loadSticker() {
-    loadGraphic(Paths.image(stickerPath));
+    loadGraphic(Paths.image(stickerPath, "shared"));
     updateHitbox();
     scrollFactor.set();
   }
