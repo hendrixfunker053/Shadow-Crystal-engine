@@ -1,118 +1,200 @@
 package hendrix.vslice.freeplay.backcards;
 
 #if HSCRIPT_ALLOWED
+
 import hendrix.vslice.components.crash.UserErrorSubstate;
 import hendrix.vslice.freeplay.FreeplayState.ExitMoverData;
-import hendrix.compatibility.freeplay.FreeplayHelpers;
-import hendrix.compatibility.VsliceOptions;
-import hendrix.vslice.freeplay.pslice.FreeplayColorTweener;
-import flixel.FlxSprite;
-import flixel.tweens.FlxEase;
-import flixel.tweens.FlxTween;
-import flixel.util.FlxSpriteUtil;
-import openfl.display.BlendMode;
+import hendrix.funkin.players.PlayableCharacter;
 import psychlua.HScript;
-import crowplexus.iris.Iris;
-import crowplexus.hscript.Expr.Error as IrisError;
-import crowplexus.hscript.Printer;
 
 class LuaCard extends BackingCard
 {
-	var hscript:HScript;
-	public static inline function hasCustomCard(charId:String):Bool {
-		return Paths.fileExists('registry/cards/$charId.hx',TEXT);
-	}
-	public override function new(currentCharacter:PlayableCharacter, charId:String,allowMessages:Bool = true)
-	{
-		super(currentCharacter);
+    var hscript:HScript;
+    var scriptPath:String = "";
+    var scriptEnabled:Bool = false;
+    var callbacksStarted:Bool = false;
 
-		if (Mods.currentModDirectory != null && Mods.currentModDirectory.trim().length > 0)
-		{
-			var scriptPath:String = Paths.getPath('registry/cards/$charId.hx',TEXT);//'mods/${Mods.currentModDirectory}/registry/cards/$charId.hx'; // mods/My-Mod/data/LoadingScreen.hx
-			if (NativeFileSystem.exists(scriptPath))
-			{
-				try
-				{
-					hscript = new HScript(null, scriptPath);
-					hscript.set('backingCard', this);
-					hscript.set('add',this.add);
-					hscript.set('remove',this.remove);
-					hscript.set('insert',this.insert);
-					hscript.set('backingTextYeah',this.backingTextYeah);
-					hscript.set('orangeBackShit',this.orangeBackShit);
-					hscript.set('alsoOrangeLOL',this.alsoOrangeLOL);
-					hscript.set('pinkBack',this.pinkBack);
-					hscript.set('confirmGlow',this.confirmGlow);
-					hscript.set('confirmGlow2',this.confirmGlow2);
-					hscript.set('confirmTextGlow',this.confirmTextGlow);
-					hscript.set('cardGlow',this.cardGlow);
+    public static function hasCustomCard(charId:String):Bool
+    {
+        if (charId == null || charId.trim().length == 0)
+            return false;
 
-					if (hscript.exists('onCreate'))
-					{
-						hscript.call('onCreate',[currentCharacter]);
-						trace('initialized hscript interp successfully: $scriptPath');
-					}
-					else
-					{
-						trace('"$scriptPath" contains no \"onCreate" function, stopping script.');
-					}
-				}
-				catch (e:IrisError)
-				{
-					var pos:HScriptInfos = cast {fileName: scriptPath, showLine: false};
-					Iris.error(Printer.errorToString(e, false), pos);
-					if(allowMessages) FlxTimer.wait(0.5,() ->{
-						UserErrorSubstate.makeMessage("Error while compiling script",
-						'Path: ${scriptPath}\n\n'+
-						'Error: ${Printer.errorToString(e, false)}\n\n'+
-						'In function ${pos.funcName} line  ${pos.lineNumber}\n');
-					});
-				}
-			}
-		}
-	}
+        try
+        {
+            return Paths.fileExists('registry/cards/$charId.hx', TEXT);
+        }
+        catch (e:Dynamic)
+        {
+            trace('Backing card lookup failed: $e');
+            return false;
+        }
+    }
 
-	public override function introDone():Void
-	{
-		if (hscript?.exists('introDone'))
-			hscript.call('introDone');
+    public override function new(
+        currentCharacter:PlayableCharacter,
+        charId:String,
+        allowMessages:Bool = true
+    )
+    {
+        super(currentCharacter);
 
-		super.introDone();
-	}
-	public override function init() {
-		super.init();
-		if (hscript?.exists('init'))
-			hscript.call('init');
-	}
-	public override function beatHit(curBeat:Int)
-	{
-		super.beatHit(curBeat);
-		if (hscript?.exists('beatHit'))
-			hscript.call('beatHit');
-	}
-	public override function disappear() {
-		super.disappear();
-		if (hscript?.exists('disappear'))
-			hscript.call('disappear');
-	}
-	public override function enterCharSel() {
-		super.enterCharSel();
-		if (hscript?.exists('enterCharSel'))
-			hscript.call('enterCharSel');
-	}
-	public override function confirm() {
-		super.confirm();
-		if (hscript?.exists('confirm'))
-			hscript.call('confirm');
-	}
-	public override function applyExitMovers(?exitMovers:ExitMoverData, ?exitMoversCharSel:ExitMoverData) {
-		super.applyExitMovers(exitMovers, exitMoversCharSel);
-		if (hscript?.exists('applyExitMovers'))
-			hscript.call('applyExitMovers',[exitMovers,exitMoversCharSel]);
-	}
-	public override function destroy() {
-		hscript?.destroy();
-		super.destroy();
-	}
+        if (Mods.currentModDirectory == null ||
+            Mods.currentModDirectory.trim().length == 0)
+            return;
+
+        try
+        {
+            scriptPath = Paths.getPath(
+                'registry/cards/$charId.hx',
+                TEXT
+            );
+
+            if (scriptPath == null ||
+                scriptPath.length == 0 ||
+                !NativeFileSystem.exists(scriptPath))
+                return;
+
+            hscript = new HScript(null, scriptPath);
+
+            hscript.set('backingCard', this);
+            hscript.set('currentCharacter', currentCharacter);
+
+            hscript.set('add', this.add);
+            hscript.set('remove', this.remove);
+            hscript.set('insert', this.insert);
+
+            hscript.set('backingTextYeah', this.backingTextYeah);
+            hscript.set('orangeBackShit', this.orangeBackShit);
+            hscript.set('alsoOrangeLOL', this.alsoOrangeLOL);
+            hscript.set('pinkBack', this.pinkBack);
+
+            hscript.set('confirmGlow', this.confirmGlow);
+            hscript.set('confirmGlow2', this.confirmGlow2);
+            hscript.set('confirmTextGlow', this.confirmTextGlow);
+            hscript.set('cardGlow', this.cardGlow);
+
+            scriptEnabled = true;
+
+            trace('Loaded custom backing card: $scriptPath');
+        }
+        catch (e:Dynamic)
+        {
+            scriptEnabled = false;
+            trace('Backing card loading error: $e');
+
+            if (allowMessages)
+            {
+                FlxTimer.wait(0.5, () ->
+                {
+                    UserErrorSubstate.makeMessage(
+                        "Backing card failed to load",
+                        'Path: $scriptPath\n\nError: $e\n\nUsing default card.'
+                    );
+                });
+            }
+        }
+    }
+
+    function callScript(
+        callback:String,
+        ?args:Array<Dynamic>
+    ):Void
+    {
+        if (!scriptEnabled || hscript == null)
+            return;
+
+        try
+        {
+            if (hscript.exists(callback))
+                hscript.call(
+                    callback,
+                    args == null ? [] : args
+                );
+        }
+        catch (e:Dynamic)
+        {
+            scriptEnabled = false;
+            trace(
+                'Backing card callback "$callback" failed: $e'
+            );
+        }
+    }
+
+    override public function init():Void
+    {
+        super.init();
+
+        if (callbacksStarted)
+            return;
+
+        callbacksStarted = true;
+
+        // Supports both Shadow Slice card formats.
+        callScript('onCreate', [playable]);
+        callScript('init');
+    }
+
+    override public function introDone():Void
+    {
+        super.introDone();
+        callScript('introDone');
+    }
+
+    override public function beatHit(curBeat:Int):Void
+    {
+        super.beatHit(curBeat);
+        callScript('beatHit', [curBeat]);
+    }
+
+    override public function disappear():Void
+    {
+        super.disappear();
+        callScript('disappear');
+    }
+
+    override public function enterCharSel():Void
+    {
+        super.enterCharSel();
+        callScript('enterCharSel');
+    }
+
+    override public function confirm():Void
+    {
+        super.confirm();
+        callScript('confirm');
+    }
+
+    override public function applyExitMovers(
+        ?exitMovers:ExitMoverData,
+        ?exitMoversCharSel:ExitMoverData
+    ):Void
+    {
+        super.applyExitMovers(exitMovers, exitMoversCharSel);
+
+        callScript(
+            'applyExitMovers',
+            [exitMovers, exitMoversCharSel]
+        );
+    }
+
+    override public function destroy():Void
+    {
+        if (hscript != null)
+        {
+            try
+            {
+                hscript.destroy();
+            }
+            catch (e:Dynamic)
+            {
+                trace('Backing card cleanup error: $e');
+            }
+
+            hscript = null;
+        }
+
+        scriptEnabled = false;
+        super.destroy();
+    }
 }
 #end
