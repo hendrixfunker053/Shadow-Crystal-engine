@@ -1,0 +1,44 @@
+{
+  "name": "stickers-set-1",
+  "artist": "V-Slice",
+  "stickerPacks": { "all": [
+    "bfSticker",
+    "dadSticker",
+    "gfSticker",
+    "momSticker",
+    "monsterSticker",
+    "picoSticker"
+  ]},
+  "stickers": {
+    "bfSticker": [
+      "bfSticker1",
+      "bfSticker2",
+      "bfSticker3"
+  ],
+    "dadSticker": [
+      "dadSticker1",
+      "dadSticker2",
+      "dadSticker3"
+  ],
+    "gfSticker": [
+      "gfSticker1",
+      "gfSticker2",
+      "gfSticker3"
+  ],
+    "momSticker": [
+      "momSticker1",
+      "momSticker2",
+      "momSticker3"
+  ],
+    "monsterSticker": [
+      "monsterSticker1",
+      "monsterSticker2",
+      "monsterSticker3"
+  ],
+    "picoSticker": [
+      "picoSticker1",
+      "picoSticker2",
+      "picoSticker3"
+  ]
+  }
+}

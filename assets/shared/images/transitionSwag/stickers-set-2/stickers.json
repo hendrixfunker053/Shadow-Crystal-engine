@@ -1,0 +1,61 @@
+{
+  "name": "stickers-set-2",
+  "artist": "V-Slice",
+  "stickerPacks": { "all": [
+    "alucardSticker",
+    "cassandraSticker",
+    "cyclopsSticker",
+    "dadSticker",
+    "darnellSticker",
+    "miscSticker",
+    "neneSticker",
+    "picoSticker",
+    "someDeadGuySticker"
+  ]},
+  "stickers": {
+    "alucardSticker": [
+      "alucardSticker1",
+      "alucardSticker2"
+  ],
+    "cassandraSticker": [
+      "cassandraSticker1",
+      "cassandraSticker2",
+      "cassandraSticker3"
+  ],
+    "cyclopsSticker": [
+      "cyclopsSticker1",
+      "cyclopsSticker2"
+  ],
+    "dadSticker": [
+      "dadSticker1",
+      "dadSticker2",
+      "dadSticker3"
+  ],
+    "darnellSticker": [
+      "darnellSticker1",
+      "darnellSticker2",
+      "darnellSticker3"
+  ],
+    "miscSticker": [
+      "miscSticker1",
+      "miscSticker2",
+      "miscSticker3",
+      "miscSticker4",
+      "miscSticker5"
+  ],
+    "neneSticker": [
+      "neneSticker1",
+      "neneSticker2",
+      "neneSticker3"
+  ],
+    "picoSticker": [
+      "picoSticker1",
+      "picoSticker2",
+      "picoSticker3"
+  ],
+    "someDeadGuySticker": [
+      "someDeadGuySticker1",
+      "someDeadGuySticker2"
+  ]
+  }
+}
