@@ -45,7 +45,11 @@ import flixel.addons.transition.FlxTransitionableState;
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.group.FlxSpriteGroup;
 import flixel.group.FlxSpriteGroup.FlxTypedSpriteGroup;
+import hendrix.vslice.freeplay.DifficultyDot;
+import hendrix.vslice.freeplay.DifficultyDot.DotType;
+import hendrix.vslice.freeplay.DifficultyDot.DotState;
 import flixel.math.FlxPoint;
 import openfl.display.BlendMode;
 import flixel.text.FlxText;
@@ -181,6 +185,30 @@ class FreeplayState extends MusicBeatSubstate
 	
 
 	var grpDifficulties:FlxTypedSpriteGroup<DifficultySprite>;
+
+	// --- Puntitos de dificultad (port de DifficultyDot de Shadow Slice) ---
+	// Ajusta DOTS_X / DOTS_Y / DOTS_SPACING si no quedan centrados bajo el sprite de dificultad.
+	static inline var DOTS_X:Float = 150;
+	static inline var DOTS_Y:Float = 380;
+	static inline var DOTS_SPACING:Float = 26;
+	var difficultyDots:FlxSpriteGroup;
+
+	function refreshDifficultyDots():Void
+	{
+		if (difficultyDots == null) return;
+		difficultyDots.forEach(function(d) d.destroy());
+		difficultyDots.clear();
+		if (diffIdsCurrent == null || diffIdsCurrent.length <= 1) return;
+		for (i in 0...diffIdsCurrent.length)
+		{
+			var dot:DifficultyDot = new DifficultyDot(diffIdsCurrent[i], i);
+			dot.x = DOTS_X + i * DOTS_SPACING;
+			dot.y = DOTS_Y;
+			dot.updateState(NORMAL, diffIdsCurrent[i] == currentDifficulty ? SELECTED : DESELECTED);
+			difficultyDots.add(dot);
+		}
+	}
+
 
 	var grpSongs:FlxTypedGroup<Alphabet>;
 	var grpCapsules:SongCapsuleGroup;
@@ -478,6 +506,8 @@ class FreeplayState extends MusicBeatSubstate
 
 		grpDifficulties = new FlxTypedSpriteGroup<DifficultySprite>(-300, 80);
 		add(grpDifficulties);
+		difficultyDots = new FlxSpriteGroup();
+		add(difficultyDots);
 
 		add(backingImage);
 		// ? changed offset
@@ -511,6 +541,7 @@ class FreeplayState extends MusicBeatSubstate
 			grpDifficulties.add(diffSprite);
 		}
 		ModsHelper.loadModDir(VsliceOptions.LAST_MOD.mod_dir); // ? load stuff for this Char's mod
+		refreshDifficultyDots();
 
 		grpDifficulties.group.forEach(function(spr)
 		{
@@ -1985,6 +2016,7 @@ class FreeplayState extends MusicBeatSubstate
 		}
 
 		currentDifficulty = diffIdsCurrent[currentDifficultyIndex];
+		refreshDifficultyDots();
 
 		var daSong:Null<FreeplaySongData> = curCapsule.songData;
 		if (daSong != null)
