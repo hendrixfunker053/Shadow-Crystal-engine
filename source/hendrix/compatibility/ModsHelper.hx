@@ -38,7 +38,7 @@ class ModsHelper {
 		return Mods.parseList().enabled.filter(s ->{
 			// formato Shadow Crystal (registry/players) o formato V-Slice (data/players)
 			for(sub in ['/registry/players', '/data/players']){
-				var mod_path = Paths.mods(s)+sub;
+				var mod_path = 'mods/' + s + sub; // relativa: NativeFileSystem exige que empiece con mods (en movil Paths.mods es absoluta)
 				if(NativeFileSystem.exists(mod_path) &&
 					NativeFileSystem.readDirectory(mod_path).filter(s -> s.endsWith(".json")).length > 0) return true;
 			}
