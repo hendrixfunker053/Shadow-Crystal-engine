@@ -36,9 +36,13 @@ class ModsHelper {
 	public static function getModsWithPlayersRegistry():Array<String> {
 		#if MODS_ALLOWED
 		return Mods.parseList().enabled.filter(s ->{
-			var mod_path = Paths.mods(s)+'/registry/players';
-			return NativeFileSystem.exists(mod_path) && 
-				NativeFileSystem.readDirectory(mod_path).filter(s -> s.endsWith(".json")).length > 0;
+			// formato Shadow Crystal (registry/players) o formato V-Slice (data/players)
+			for(sub in ['/registry/players', '/data/players']){
+				var mod_path = Paths.mods(s)+sub;
+				if(NativeFileSystem.exists(mod_path) &&
+					NativeFileSystem.readDirectory(mod_path).filter(s -> s.endsWith(".json")).length > 0) return true;
+			}
+			return false;
 		});
 		#else
 		return [];

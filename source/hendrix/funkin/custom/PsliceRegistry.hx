@@ -8,20 +8,36 @@ class PsliceRegistry {
     public function new(registryName:String) {
         regPath = 'registry/$registryName';
     }
-    function readJson(id:String):Dynamic {
-        var char_path = FunkinPath.getPath('$regPath/$id.json');
-        if(!NativeFileSystem.exists(char_path)) return null;
-        var text = NativeFileSystem.getContent(char_path);
+    /** Ruta equivalente en formato V-Slice: registry/players -> data/players, registry/ui/freeplay/styles -> data/ui/freeplay/styles */
+    function altPath():String return 'data/' + regPath.substr('registry/'.length);
 
-        return Json.parse(text);// new PlayerData();
+    function readJson(id:String):Dynamic {
+        for (base in [regPath, altPath()]) {
+            var char_path = FunkinPath.getPath('$base/$id.json');
+            if(!NativeFileSystem.exists(char_path)) continue;
+            var text = NativeFileSystem.getContent(char_path);
+            return Json.parse(text);
+        }
+        return null;
     }
     function listJsons():Array<String> {
-        var char_path = FunkinPath.getPath(regPath);
-        var basedCharFiles = NativeFileSystem.readDirectory(char_path);
-        if(char_path == 'mods/$regPath'){
-            var nativeChars = NativeFileSystem.readDirectory(FunkinPath.getPath(regPath,true));
-            basedCharFiles = basedCharFiles.concat(nativeChars);
+        var ids:Array<String> = [];
+        for (base in [regPath, altPath()]) {
+            try {
+                var char_path = FunkinPath.getPath(base);
+                if(!NativeFileSystem.exists(char_path)) continue;
+                var basedCharFiles = NativeFileSystem.readDirectory(char_path);
+                if(char_path == 'mods/$base'){
+                    var nativeChars = NativeFileSystem.readDirectory(FunkinPath.getPath(base,true));
+                    basedCharFiles = basedCharFiles.concat(nativeChars);
+                }
+                for(s in basedCharFiles)
+                    if(s.endsWith(".json")){
+                        var id = s.substr(0,s.length-5);
+                        if(!ids.contains(id)) ids.push(id);
+                    }
+            } catch(e) {}
         }
-        return basedCharFiles.filter(s -> s.endsWith(".json")).map(s -> s.substr(0,s.length-5));
+        return ids;
     }
 }
