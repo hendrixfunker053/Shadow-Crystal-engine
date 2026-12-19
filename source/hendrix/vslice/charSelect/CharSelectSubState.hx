@@ -137,6 +137,44 @@ class CharSelectSubState extends MusicBeatSubState
 			trace('Placing player ${playerId} at position ${targetPosition}');
 			availableChars.set(targetPosition, playerId);
 		}
+		if (DEBUG_PLAYERS) showPlayersDebug(playerIds);
+	}
+
+	/** DIAGNOSTICO TEMPORAL: muestra una ventana con lo que el engine ve de los mods y los personajes. Poner en false al terminar. */
+	public static var DEBUG_PLAYERS:Bool = true;
+	static var _debugShown:Bool = false;
+
+	function showPlayersDebug(playerIds:Array<String>):Void
+	{
+		if (_debugShown) return;
+		_debugShown = true;
+		var lines:Array<String> = [];
+		try
+		{
+			lines.push('mod actual: "' + backend.Mods.currentModDirectory + '"');
+			lines.push('mods habilitados: ' + backend.Mods.parseList().enabled.join(', '));
+			lines.push('globales: ' + hendrix.compatibility.ModsHelper.getGlobalMods().join(', '));
+			lines.push('con registry/players: ' + hendrix.compatibility.ModsHelper.getModsWithPlayersRegistry().join(', '));
+			lines.push('ids encontrados: ' + playerIds.join(', '));
+			var bad:Array<String> = [];
+			for (id in playerIds)
+			{
+				var p = PlayerRegistry.instance.fetchEntry(id);
+				if (p == null) bad.push(id + ' (no cargo)');
+				else if (p.getCharSelectData() == null) bad.push(id + ' (sin charSelect)');
+			}
+			lines.push('con problema: ' + (bad.length == 0 ? 'ninguno' : bad.join(', ')));
+			var placed:Array<String> = [];
+			for (pos => id in availableChars) placed.push(pos + '=' + id);
+			lines.push('posiciones: ' + placed.join(', '));
+		}
+		catch (e:Dynamic)
+		{
+			lines.push('ERROR en diagnostico: ' + Std.string(e));
+		}
+		var text:String = lines.join('\n');
+		trace(text);
+		try { lime.app.Application.current.window.alert(text, 'Diagnostico personajes'); } catch (e:Dynamic) {}
 	}
 
 	var fadeShader:BlueFade = new BlueFade();
