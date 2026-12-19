@@ -82,7 +82,7 @@ class StickerSubState extends MusicBeatSubstate
 
     trace(soundSelections);
 
-    soundSelection = FlxG.random.getObject(soundSelections);
+    soundSelection = soundSelections.length > 0 ? FlxG.random.getObject(soundSelections) : "";
 
     var filterFunc = function(a:String) {
       return a.startsWith('assets/shared/sounds/stickersounds/' + soundSelection + '/');
@@ -140,12 +140,15 @@ class StickerSubState extends MusicBeatSubstate
     {
       new FlxTimer().start(sticker.timing, _ -> {
         sticker.visible = false;
-        var daSound:String = FlxG.random.getObject(sounds);
-        #if !LEGACY_PSYCH
-        new FlxSound().loadEmbedded(Paths.sound(daSound)).play();
-        #else
-        new FlxSound().loadEmbedded(Paths.sound(daSound,"shared")).play();
-        #end
+        if (sounds.length > 0)
+        {
+          var daSound:String = FlxG.random.getObject(sounds);
+          #if !LEGACY_PSYCH
+          new FlxSound().loadEmbedded(Paths.sound(daSound)).play();
+          #else
+          new FlxSound().loadEmbedded(Paths.sound(daSound,"shared")).play();
+          #end
+        }
 
         if (grpStickers == null || ind == grpStickers.members.length - 1)
         {
@@ -234,7 +237,8 @@ class StickerSubState extends MusicBeatSubstate
 
       sticky.x = xPos;
       sticky.y = yPos;
-      xPos += sticky.frameWidth * 0.5;
+      // si el sticker no cargo (frameWidth 0) xPos no avanzaba nunca -> bucle infinito y el juego se congelaba
+      xPos += Math.max(sticky.frameWidth * 0.5, 60);
 
       if (xPos >= FlxG.width)
       {
@@ -287,12 +291,15 @@ class StickerSubState extends MusicBeatSubstate
         if (grpStickers == null) return;
 
         sticker.visible = true;
-        var daSound:String = FlxG.random.getObject(sounds);
-        #if !LEGACY_PSYCH
-        new FlxSound().loadEmbedded(Paths.sound(daSound)).play();
-        #else
-        new FlxSound().loadEmbedded(Paths.sound(daSound,"shared")).play();
-        #end
+        if (sounds.length > 0)
+        {
+          var daSound:String = FlxG.random.getObject(sounds);
+          #if !LEGACY_PSYCH
+          new FlxSound().loadEmbedded(Paths.sound(daSound)).play();
+          #else
+          new FlxSound().loadEmbedded(Paths.sound(daSound,"shared")).play();
+          #end
+        }
 
         var frameTimer:Int = FlxG.random.int(0, 2);
 

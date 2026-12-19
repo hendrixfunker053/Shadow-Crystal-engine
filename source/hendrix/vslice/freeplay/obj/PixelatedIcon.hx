@@ -30,8 +30,8 @@ class PixelatedIcon extends FlxFilteredSprite
     if(char.startsWith("icon-")) char = char.replace("icon-","");
     char = resolvePixelName(char);
     type = IconType.LEGACY;
-    if(FunkinPath.exists('images/freeplay/icons/${char}pixel.png')){
-      if(FunkinPath.exists('images/freeplay/icons/${char}pixel.xml')) type = ANIMATED;
+    if(hasIcon(char, 'png')){
+      if(hasIcon(char, 'xml')) type = ANIMATED;
       else type = PIXEL;
     }
     switch (type){
@@ -111,6 +111,35 @@ class PixelatedIcon extends FlxFilteredSprite
     "gf-pixel" => "gf"
   ];
 
+  static var _packaged:Map<String, Bool> = null;
+
+  /**
+   * ¿Existe images/freeplay/icons/<name>pixel.<ext>? Se consulta la lista real de assets empaquetados
+   * (openfl Assets.list) ademas de Paths.fileExists, porque este ultimo depende del tipo de asset
+   * y falla con algunos png/xml empaquetados.
+   */
+  static function hasIcon(name:String, ext:String):Bool
+  {
+    if (_packaged == null)
+    {
+      _packaged = [];
+      try
+      {
+        for (a in openfl.utils.Assets.list())
+        {
+          var low:String = a.toLowerCase();
+          var at:Int = low.indexOf('images/freeplay/icons/');
+          if (at < 0) continue;
+          _packaged.set(low.substr(at + 'images/freeplay/icons/'.length), true);
+        }
+      }
+      catch (e:Dynamic) { trace('[PixelatedIcon] no se pudo listar assets: ' + e); }
+    }
+    var file:String = name + 'pixel.' + ext;
+    if (_packaged.exists(file.toLowerCase())) return true;
+    return FunkinPath.exists('images/freeplay/icons/' + file); // iconos de mods
+  }
+
   /**
    * Igual que PixelatedIcon de V-Slice: prueba los prefijos del id ("parents", "parents-christmas")
    * y se queda con el MAS LARGO que tenga icono pixel. Si ninguno existe, usa los alias de Psych;
@@ -124,14 +153,26 @@ class PixelatedIcon extends FlxFilteredSprite
     for (i in 0...parts.length)
     {
       name += parts[i];
-      if (FunkinPath.exists('images/freeplay/icons/${name}pixel.png')) lastValid = name;
+      if (hasIcon(name, 'png')) lastValid = name;
       if (i < parts.length - 1) name += "-";
     }
     if (lastValid != null) return lastValid;
     if (PIXEL_ALIASES.exists(char))
     {
       var a:String = PIXEL_ALIASES.get(char);
-      if (FunkinPath.exists('images/freeplay/icons/${a}pixel.png')) return a;
+      if (hasIcon(a, 'png')) return a;
+    }
+    // coincidencia por nombre parcial en los iconos empaquetados:
+    // "kazuha" -> "sserafim-kazuha", "parents" -> "parents-christmas"
+    hasIcon(char, 'png'); // asegura que la tabla _packaged este construida
+    var want:String = char.toLowerCase();
+    for (key in _packaged.keys())
+    {
+      if (key.length <= 9 || key.substr(key.length - 9) != 'pixel.png') continue;
+      var base:String = key.substr(0, key.length - 9);
+      if ((base.length > want.length && base.substr(base.length - want.length - 1) == '-' + want)
+        || (base.length > want.length && base.substr(0, want.length + 1) == want + '-'))
+        return base;
     }
     return char;
   }

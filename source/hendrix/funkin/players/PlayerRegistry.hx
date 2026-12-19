@@ -46,7 +46,12 @@ class PlayerRegistry extends PsliceRegistry{
     }
     
     // return ALL characters avaliable (from current mod)
+    /** id de personaje -> mod que lo aporta ("" = juego base). Se llena en listEntryIds(). */
+    public var ownerMods:Map<String, String> = [];
+    public function getOwnerMod(id:String):String return ownerMods.exists(id) ? ownerMods.get(id) : "";
+
     public function listEntryIds():Array<String> {
+        ownerMods.clear();
         var allJsons:Array<String> = [];
         var previous:String = ModsHelper.getActiveMod();
         // Todo mod habilitado que tenga registry/players aporta personajes (no solo los "runsGlobally"),
@@ -54,7 +59,7 @@ class PlayerRegistry extends PsliceRegistry{
         var registry_mods = ModsHelper.getModsWithPlayersRegistry();
         for(mod in registry_mods){
             ModsHelper.loadModDir(mod);
-            for(id in listJsons()) if(!allJsons.contains(id)) allJsons.push(id);
+            for(id in listJsons()) if(!allJsons.contains(id)){ allJsons.push(id); ownerMods.set(id, mod); }
         }
         ModsHelper.loadModDir("");
         #if LEGACY_PSYCH
@@ -63,7 +68,7 @@ class PlayerRegistry extends PsliceRegistry{
         var basedCharFiles = NativeFileSystem.readDirectory("assets/shared/registry/players");
         #end
         for(s in basedCharFiles.filter(s -> s.endsWith(".json")).map(s -> s.substr(0,s.length-5)))
-            if(!allJsons.contains(s)) allJsons.push(s);
+            if(!allJsons.contains(s)){ allJsons.push(s); ownerMods.set(s, ""); }
         ModsHelper.loadModDir(previous);
         return allJsons;
     }

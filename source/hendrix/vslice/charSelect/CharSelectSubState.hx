@@ -1,5 +1,7 @@
 package hendrix.vslice.charSelect;
 
+import flixel.math.FlxMath;
+import hendrix.compatibility.touch.SwipeUtil;
 import hendrix.compatibility.touch.TouchUtil;
 import hendrix.compatibility.touch.TouchZone;
 
@@ -57,6 +59,13 @@ class CharSelectSubState extends MusicBeatSubState
 	var cursorDenied:FlxSprite;
 	var cursorX:Int = 0;
 	var cursorY:Int = 0;
+
+	// --- Paginas de personajes (slots extra) ---
+	// Cada pagina son 9 casillas (3x3). Con mas de 9 personajes disponibles se crean mas paginas;
+	// se cambia de pagina con arriba/abajo al pasar del borde, o deslizando en el movil.
+	static inline var SLOTS_PER_PAGE:Int = 9;
+	var curPage:Int = 0;
+	var totalPages:Int = 1;
 	var cursorFactor:Float = 110;
 	var cursorOffsetX:Float = -16;
 	var cursorOffsetY:Float = -48;
@@ -141,7 +150,7 @@ class CharSelectSubState extends MusicBeatSubState
 	}
 
 	/** DIAGNOSTICO TEMPORAL: muestra una ventana con lo que el engine ve de los mods y los personajes. Poner en false al terminar. */
-	public static var DEBUG_PLAYERS:Bool = true;
+	public static var DEBUG_PLAYERS:Bool = false;
 	static var _debugShown:Bool = false;
 
 	function showPlayersDebug(playerIds:Array<String>):Void
@@ -167,6 +176,22 @@ class CharSelectSubState extends MusicBeatSubState
 			var placed:Array<String> = [];
 			for (pos => id in availableChars) placed.push(pos + '=' + id);
 			lines.push('posiciones: ' + placed.join(', '));
+
+			// --- que ve el engine dentro del mod ---
+			lines.push('--- diag v2 ---');
+			for (m in backend.Mods.parseList().enabled)
+			{
+				var root:String = backend.Paths.mods(m);
+				lines.push('[' + m + '] ruta=' + root + ' existe=' + NativeFileSystem.exists(root));
+				for (sub in ['pack.json', '_polymod_meta.json', 'registry', 'registry/players', 'data', 'data/players'])
+					lines.push('  ' + sub + ': ' + NativeFileSystem.exists(root + '/' + sub));
+				if (m == 'vs_hendrix')
+				{
+					try { lines.push('  raiz: ' + NativeFileSystem.readDirectory(root).slice(0, 25).join(', ')); } catch (e:Dynamic) { lines.push('  raiz: ERROR ' + Std.string(e)); }
+					for (sub in ['registry/players', 'data/players'])
+						try { lines.push('  ' + sub + '/: ' + NativeFileSystem.readDirectory(root + '/' + sub).join(', ')); } catch (e:Dynamic) {}
+				}
+			}
 		}
 		catch (e:Dynamic)
 		{
@@ -322,11 +347,9 @@ class CharSelectSubState extends MusicBeatSubState
 		modSelector.camera = UICam;
 		add(modSelector);
 
-		if (modSelector.hasModsAvailable)
-		{
-			modArrows = new ModArrows(cutoutSize, modSelector);
-			add(modArrows);
-		}
+		// Selector de mods desactivado: todos los mods habilitados comparten una sola cuadricula (con paginas).
+		modSelector.visible = false;
+		modSelector.allowInput = false;
 
 		modSelector.y += 80;
 		FlxTween.tween(modSelector, {y: modSelector.y - 80}, 1.3, {ease: FlxEase.expoOut});
@@ -565,7 +588,7 @@ class CharSelectSubState extends MusicBeatSubState
 				{
 					allowInput = true;
 					if (modSelector != null)
-						modSelector.allowInput = true;
+						modSelector.allowInput = false; // selector de mods desactivado
 
 					@:privateAccess
 					gfChill.analyzer = new SpectralAnalyzer(ModsHelper.getSoundChannel(FlxG.sound.music), 7, 0.1);
@@ -593,7 +616,13 @@ class CharSelectSubState extends MusicBeatSubState
 		FlxG.debugger.addTrackerProfile(new TrackerProfile(FlxSpriteGroup, ["x", "y"]));
 		// FlxG.debugger.track(grpIcons, "iconGrp");
 
-		for (i in 0...9)
+		var maxIndex:Int = SLOTS_PER_PAGE - 1;
+		for (k in availableChars.keys())
+			if (k > maxIndex) maxIndex = k;
+		var totalSlots:Int = Math.ceil((maxIndex + 1) / SLOTS_PER_PAGE) * SLOTS_PER_PAGE;
+		totalPages = Std.int(totalSlots / SLOTS_PER_PAGE);
+
+		for (i in 0...totalSlots)
 		{
 			if (availableChars.exists(i) && Save.instance.charactersSeen.contains(availableChars[i]))
 			{
@@ -610,7 +639,7 @@ class CharSelectSubState extends MusicBeatSubState
 				if (availableChars.exists(i))
 					nonLocks.push(i);
 
-				var temp:Lock = new Lock(0, 0, i);
+				var temp:Lock = new Lock(0, 0, i % SLOTS_PER_PAGE);
 				temp.ID = 1;
 
 				// temp.onAnimationComplete.add(function(anim) {
@@ -629,6 +658,8 @@ class CharSelectSubState extends MusicBeatSubState
 	function unLock()
 	{
 		var index = nonLocks[0];
+		var pageIndex:Int = index % SLOTS_PER_PAGE;
+		curPage = Std.int(index / SLOTS_PER_PAGE);
 
 		pressedSelect = true;
 
@@ -636,13 +667,13 @@ class CharSelectSubState extends MusicBeatSubState
 
 		var yThing = -1;
 
-		while ((index + 1) > copy)
+		while ((pageIndex + 1) > copy)
 		{
 			yThing++;
 			copy += 3;
 		}
 
-		var xThing = (copy - index - 2) * -1;
+		var xThing = (copy - pageIndex - 2) * -1;
 		// Look, I'd write better code but I had better aneurysms, my bad - Cheems
 		cursorY = yThing;
 		cursorX = xThing;
@@ -716,7 +747,7 @@ class CharSelectSubState extends MusicBeatSubState
 						{
 							allowInput = true;
 							if (modSelector != null)
-								modSelector.allowInput = true;
+								modSelector.allowInput = false; // selector de mods desactivado
 
 							@:privateAccess
 							gfChill.analyzer = new SpectralAnalyzer(ModsHelper.getSoundChannel(FlxG.sound.music), 7, 0.1);
@@ -743,7 +774,7 @@ class CharSelectSubState extends MusicBeatSubState
 	function updateIconPositions()
 	{
 		grpIcons.x = cutoutSize + 450;
-		grpIcons.y = 120;
+		grpIcons.y = 120 - curPage * grpYSpread * 3;
 		for (index => member in grpIcons.members)
 		{
 			var posX:Float = (index % 3);
@@ -758,8 +789,9 @@ class CharSelectSubState extends MusicBeatSubState
 			// Los candados de la fila de abajo salían más bajos que su celda
 			if (member.ID == 1)
 			{
-				if (posY >= 2) member.y += Lock.BOTTOM_ROW_OFFSET_Y;
-				else if (posY == 0) member.y += Lock.TOP_ROW_OFFSET_Y;
+				var rowInPage:Int = Std.int(posY) % 3;
+				if (rowInPage >= 2) member.y += Lock.BOTTOM_ROW_OFFSET_Y;
+				else if (rowInPage == 0) member.y += Lock.TOP_ROW_OFFSET_Y;
 				else if (posX == 2) member.y += Lock.MID_RIGHT_OFFSET_Y;
 			}
 		}
@@ -801,7 +833,7 @@ class CharSelectSubState extends MusicBeatSubState
 		allowInput = false;
 		autoFollow = false; // ! Add mod support
 		// ? P-Slice mods
-		if(!wentBackToFreeplay) VsliceOptions.LAST_MOD = {mod_dir: modSelector?.curMod ?? "", char_name: curChar}; // ? save selected character
+		if(!wentBackToFreeplay) VsliceOptions.LAST_MOD = {mod_dir: PlayerRegistry.instance.getOwnerMod(curChar), char_name: curChar}; // ? save selected character
 		#if MODS_ALLOWED
 		modSelector.allowInput = false;
 		FlxTween.tween(modSelector, {y: modSelector.y + 80}, 0.8, {ease: FlxEase.backIn});
@@ -969,26 +1001,34 @@ class CharSelectSubState extends MusicBeatSubState
 		}
 		// Overflow handlers
 		if (cursorX < -1)
-		{
 			cursorX = 1;
-			#if MODS_ALLOWED
-			modArrows?.previousModPress();
-			#end
-		}
 		if (cursorX > 1)
-		{
 			cursorX = -1;
-			#if MODS_ALLOWED
-			modArrows?.nextModPress();
-			#end
-		}
 		if (cursorY < -1)
 		{
 			cursorY = 1;
+			changePage(-1);
 		}
 		if (cursorY > 1)
 		{
 			cursorY = -1;
+			changePage(1);
+		}
+
+		// Movil: deslizar arriba = pagina siguiente, deslizar abajo = pagina anterior
+		if (totalPages > 1 && allowInput && !pressedSelect)
+		{
+			if (SwipeUtil.swipeUp) changePage(1);
+			else if (SwipeUtil.swipeDown) changePage(-1);
+		}
+
+		// Desplazar la cuadrícula a la pagina actual y desvanecer las demas
+		if (totalPages > 1)
+		{
+			var t:Float = FlxMath.bound(FlxG.elapsed * 10, 0, 1);
+			grpIcons.y = FlxMath.lerp(grpIcons.y, 120 - curPage * grpYSpread * 3, t);
+			for (index => member in grpIcons.members)
+				member.alpha = FlxMath.lerp(member.alpha, (Math.floor(index / SLOTS_PER_PAGE) == curPage ? 1 : 0), t);
 		}
 
 		#if mobile
@@ -1295,17 +1335,30 @@ class CharSelectSubState extends MusicBeatSubState
 		}
 	}
 
+	function changePage(dir:Int):Void
+	{
+		if (totalPages <= 1)
+			return;
+		curPage = (curPage + dir + totalPages) % totalPages;
+		bopRefX = 0;
+		bopRefY = 0;
+		cursorDenied.visible = false;
+		selectSound.play(true);
+	}
+
 	function getCurrentSelected():Int
 	{
 		var tempX:Int = cursorX + 1;
 		var tempY:Int = cursorY + 1;
-		var gridPosition:Int = tempX + tempY * 3;
+		var gridPosition:Int = tempX + tempY * 3 + curPage * SLOTS_PER_PAGE;
 		return gridPosition;
 	}
 
 	// Moved this code into a function because is now used twice
 	function setCursorPosition(index:Int)
 	{
+		curPage = Std.int(index / SLOTS_PER_PAGE);
+		index = index % SLOTS_PER_PAGE;
 		var copy = 3;
 		var yThing = -1;
 
