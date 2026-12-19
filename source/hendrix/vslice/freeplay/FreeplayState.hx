@@ -507,7 +507,6 @@ class FreeplayState extends MusicBeatSubstate
 		grpDifficulties = new FlxTypedSpriteGroup<DifficultySprite>(-300, 80);
 		add(grpDifficulties);
 		difficultyDots = new FlxSpriteGroup();
-		add(difficultyDots);
 
 		add(backingImage);
 		// ? changed offset
@@ -519,6 +518,7 @@ class FreeplayState extends MusicBeatSubstate
 
 		add(grpSongs);
 
+		add(difficultyDots);
 		add(grpCapsules);
 
 		exitMovers.set([grpDifficulties], {
@@ -2400,6 +2400,7 @@ class FreeplayState extends MusicBeatSubstate
 			// intendedScore = songScore ?? 0;
 			// intendedCompletion = Highscore.getRating(daSongCapsule.songData.songId, diffId);
 			diffIdsCurrent = daSongCapsule.songData.songDifficulties;
+			refreshDifficultyDots();
 			rememberedSongId = daSongCapsule.songData.songId;
 			backingCard?.setSongTexts(rememberedSongId);
 			changeDiff();
@@ -2409,6 +2410,7 @@ class FreeplayState extends MusicBeatSubstate
 			intendedScore = 0;
 			intendedCompletion = 0.0;
 			diffIdsCurrent = diffIdsTotal;
+			refreshDifficultyDots();
 			rememberedSongId = null;
 			backingCard?.setSongTexts(null);
 			rememberedDifficulty = Constants.DEFAULT_DIFFICULTY;

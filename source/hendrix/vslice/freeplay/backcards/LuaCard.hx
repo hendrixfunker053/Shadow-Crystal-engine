@@ -64,15 +64,10 @@ class LuaCard extends BackingCard
 					hscript.set('confirmTextGlow',this.confirmTextGlow);
 					hscript.set('cardGlow',this.cardGlow);
 
+					// Formato V-Slice (init/disappear, como parappa.hx) o formato SC (onCreate(currentCharacter))
 					if (hscript.exists('onCreate'))
-					{
 						hscript.call('onCreate',[currentCharacter]);
-						trace('initialized hscript interp successfully: $scriptPath');
-					}
-					else
-					{
-						trace('"$scriptPath" contains no \"onCreate" function, stopping script.');
-					}
+					trace('initialized hscript interp successfully: $scriptPath');
 				}
 				catch (e:IrisError)
 				{
