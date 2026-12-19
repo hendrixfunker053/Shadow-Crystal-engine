@@ -92,10 +92,6 @@
 	<!-- V-Slice menu art only: keep the submodule untouched and package only the
 	     Freeplay / Character Select graphics used by the Psych ports. -->
 	<assets path="vslice_assets/preload/images/freeplay" rename="assets/shared/images/freeplay" />
-	<!-- Stickers de la transicion (imagenes + sonidos). Sin esto los stickers no cargan y el juego se congelaba. -->
-	<assets path="vslice_assets/shared/images/transitionSwag" rename="assets/shared/images/transitionSwag" />
-	<assets path="vslice_assets/shared/sounds/stickersounds" rename="assets/shared/sounds/stickersounds" exclude="*.mp3" unless="web" />
-	<assets path="vslice_assets/shared/sounds/stickersounds" rename="assets/shared/sounds/stickersounds" exclude="*.ogg" if="web" />
 	<assets path="vslice_assets/preload/images/charSelect" rename="assets/shared/images/charSelect" />
 	<assets path="vslice_assets/preload/images/digital_numbers.png" rename="assets/shared/images/digital_numbers.png" />
 	<assets path="vslice_assets/preload/images/digital_numbers.xml" rename="assets/shared/images/digital_numbers.xml" />
@@ -251,4 +247,8 @@
     <haxedef name="flxanimate" />
     <source path="submodules/flxanimate"/>
         <include path="submodules/flxanimate/include.xml"/>
+	<!-- Stickers de transicion (shared/, no preload/) -->
+	<assets path="vslice_assets/shared/images/transitionSwag" rename="assets/shared/images/transitionSwag" />
+	<assets path="vslice_assets/shared/sounds/stickersounds" rename="assets/shared/sounds/stickersounds" exclude="*.mp3" unless="web" />
+	<assets path="vslice_assets/shared/sounds/stickersounds" rename="assets/shared/sounds/stickersounds" exclude="*.ogg" if="web" />
     </project>
