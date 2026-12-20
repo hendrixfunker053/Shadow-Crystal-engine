@@ -188,17 +188,27 @@ class FreeplayState extends MusicBeatSubstate
 
 	// --- Puntitos de dificultad (port de DifficultyDot de Shadow Slice) ---
 	// Ajusta DOTS_X / DOTS_Y / DOTS_SPACING si no quedan centrados bajo el sprite de dificultad.
-	static inline var DOTS_X:Float = 150;
-	static inline var DOTS_Y:Float = 380;
+	static inline var DOTS_X:Float = 260; // V-Slice: DEFAULT_DOTS_GROUP_POS = [260, 170]
+	static inline var DOTS_Y:Float = 170;
 	static inline var DOTS_SPACING:Float = 26;
 	var difficultyDots:FlxSpriteGroup;
 
+	/** DIAGNOSTICO TEMPORAL de los puntitos de dificultad (una sola ventana por sesion). */
+	static var _dotsDiagShown:Bool = false;
+	function dotsDiagOnce(msg:String):Void
+	{
+		if (_dotsDiagShown) return;
+		_dotsDiagShown = true;
+		try { lime.app.Application.current.window.alert(msg, 'Diagnostico puntos'); } catch (e:Dynamic) {}
+	}
+
 	function refreshDifficultyDots():Void
 	{
-		if (difficultyDots == null) return;
+		if (difficultyDots == null) { dotsDiagOnce('difficultyDots es null (no se creo el grupo)'); return; }
 		difficultyDots.forEach(function(d) d.destroy());
 		difficultyDots.clear();
-		if (diffIdsCurrent == null || diffIdsCurrent.length <= 1) return;
+		if (diffIdsCurrent == null || diffIdsCurrent.length <= 1) { dotsDiagOnce('sin puntos: dificultades = ' + (diffIdsCurrent == null ? 'null' : diffIdsCurrent.join(','))); return; }
+		dotsDiagOnce('creando ' + diffIdsCurrent.length + ' puntos: ' + diffIdsCurrent.join(',') + ' | actual=' + currentDifficulty + ' | pos=' + DOTS_X + ',' + DOTS_Y);
 		for (i in 0...diffIdsCurrent.length)
 		{
 			var dot:DifficultyDot = new DifficultyDot(diffIdsCurrent[i], i);
