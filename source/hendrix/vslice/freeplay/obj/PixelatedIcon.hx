@@ -65,7 +65,13 @@ class PixelatedIcon extends FlxFilteredSprite
         animation.add("idle",[0],ICON_FRAMERATE,false);
         animation.add("confirm",[0],ICON_FRAMERATE,false);
         this.origin.x = 25;
-        if(char == "parents" || char == "parents-christmas") this.origin.x = 55;
+        // origenes de V-Slice (PixelatedIcon.hx de Shadow Slice): el pivote centra el icono sobre la capsula
+        if (char == "sserafim-kazuha") this.origin.x = 195;
+        else if (char == "parents-christmas") this.origin.x = 140;
+
+        if (char == "sserafim-kazuha") this.origin.x = 195;
+        else if (char == "parents-christmas") this.origin.x = 140;
+        else if(char == "parents") this.origin.x = 55;
       case ANIMATED:
         // NEW freeplay animated icon
         frames = FunkinPath.getSparrowAtlas('freeplay/icons/${char}pixel');
@@ -87,7 +93,9 @@ class PixelatedIcon extends FlxFilteredSprite
           if (name == 'confirm') this.animation.play('confirm-hold');
         };
         this.origin.x = 25;
-        if(char == "parents" || char == "parents-christmas") this.origin.x = 55;
+        if (char == "sserafim-kazuha") this.origin.x = 195;
+        else if (char == "parents-christmas") this.origin.x = 140;
+        else if(char == "parents") this.origin.x = 55;
     }
       animation.play("idle");
     

@@ -186,39 +186,87 @@ class FreeplayState extends MusicBeatSubstate
 
 	var grpDifficulties:FlxTypedSpriteGroup<DifficultySprite>;
 
-	// --- Puntitos de dificultad (port de DifficultyDot de Shadow Slice) ---
-	// Ajusta DOTS_X / DOTS_Y / DOTS_SPACING si no quedan centrados bajo el sprite de dificultad.
-	static inline var DOTS_X:Float = 260; // V-Slice: DEFAULT_DOTS_GROUP_POS = [260, 170]
-	static inline var DOTS_Y:Float = 170;
-	static inline var DOTS_SPACING:Float = 26;
-	var difficultyDots:FlxSpriteGroup;
+	// --- Puntitos de dificultad: port fiel de Shadow Slice (DifficultyDot + refreshDots) ---
+	public static final DEFAULT_DOTS_GROUP_POS:Array<Int> = [260, 170];
+	var difficultyDots:FlxTypedSpriteGroup<DifficultyDot>;
+	var dotIds:Array<String> = [];
+	var prevDotIndex:Int = 0;
 
-	/** DIAGNOSTICO TEMPORAL de los puntitos de dificultad (una sola ventana por sesion). */
-	static var _dotsDiagShown:Bool = false;
-	function dotsDiagOnce(msg:String):Void
+	/** Un punto por dificultad: easy/normal/hard/erect/nightmare (como V-Slice) + las exclusivas de mods (diffIdsTotal). */
+	function buildDifficultyDots():Void
 	{
-		if (_dotsDiagShown) return;
-		_dotsDiagShown = true;
-		try { lime.app.Application.current.window.alert(msg, 'Diagnostico puntos'); } catch (e:Dynamic) {}
+		dotIds = ['easy', 'normal', 'hard', 'erect', 'nightmare'];
+		for (id in diffIdsTotal)
+			if (!dotIds.contains(id)) dotIds.push(id);
+		difficultyDots.clear();
+		for (i in 0...dotIds.length)
+			difficultyDots.add(new DifficultyDot(dotIds[i], i));
 	}
 
-	function refreshDifficultyDots():Void
+	function fadeDots(fadeIn:Bool):Void
 	{
-		if (difficultyDots == null) { dotsDiagOnce('difficultyDots es null (no se creo el grupo)'); return; }
-		difficultyDots.forEach(function(d) d.destroy());
-		difficultyDots.clear();
-		if (diffIdsCurrent == null || diffIdsCurrent.length <= 1) { dotsDiagOnce('sin puntos: dificultades = ' + (diffIdsCurrent == null ? 'null' : diffIdsCurrent.join(','))); return; }
-		dotsDiagOnce('creando ' + diffIdsCurrent.length + ' puntos: ' + diffIdsCurrent.join(',') + ' | actual=' + currentDifficulty + ' | pos=' + DOTS_X + ',' + DOTS_Y);
-		for (i in 0...diffIdsCurrent.length)
+		for (d in difficultyDots.group.members)
 		{
-			var dot:DifficultyDot = new DifficultyDot(diffIdsCurrent[i], i);
-			dot.x = DOTS_X + i * DOTS_SPACING;
-			dot.y = DOTS_Y;
-			dot.updateState(NORMAL, diffIdsCurrent[i] == currentDifficulty ? SELECTED : DESELECTED);
-			difficultyDots.add(dot);
+			if (d == null) continue;
+			if (fadeIn) d.fadeIn(); else d.fadeOut();
 		}
 	}
 
+	/** Marca el punto de la dificultad actual (y apaga el anterior). Llamar al cambiar de dificultad o de cancion. */
+	function updateDots():Void
+	{
+		if (difficultyDots == null || dotIds.length == 0) return;
+		var index:Int = dotIds.indexOf(currentDifficulty);
+		if (index < 0) index = 0;
+		refreshDots(index, prevDotIndex);
+		prevDotIndex = index;
+	}
+
+	function refreshDots(index:Int, prevIndex:Int):Void
+	{
+		var distance:Int = 30;
+		var groupOffset:Float = 14.7;
+		final maxDotsPerRow:Int = 8;
+		var shownPerRow:Int = Std.int(Math.min(dotIds.length, maxDotsPerRow));
+		var shiftAmt:Float = (distance * shownPerRow) / 2;
+
+		difficultyDots.x = DEFAULT_DOTS_GROUP_POS[0] - groupOffset * (shownPerRow - 1);
+
+		var curRow:Int = 0;
+		var curDot:Int = 0;
+		for (i in 0...difficultyDots.group.members.length)
+		{
+			var dot:DifficultyDot = difficultyDots.group.members[i];
+			if (dot == null) continue;
+			var targetState:DotState = DESELECTED;
+			var targetType:DotType = NORMAL;
+			var diffId:String = dot.difficultyId;
+
+			dot.important = false;
+
+			if (i == index) targetState = SELECTED;
+			else if (i == prevIndex) targetState = DESELECTING;
+			else targetState = DESELECTED;
+
+			if (diffId == 'erect' || diffId == 'nightmare') targetType = ERECT;
+
+			dot.visible = true;
+			dot.x = (CUTOUT_WIDTH * DJ_POS_MULTI) + ((difficultyDots.x + (distance * curDot)) - shiftAmt);
+			dot.y = DEFAULT_DOTS_GROUP_POS[1] + distance * curRow;
+
+			curDot++;
+			if (curDot >= maxDotsPerRow)
+			{
+				curDot = 0;
+				curRow++;
+			}
+
+			// dificultad que la cancion no tiene -> punto apagado (como V-Slice)
+			if (diffIdsCurrent == null || !diffIdsCurrent.contains(diffId)) targetType = INACTIVE;
+
+			dot.updateState(targetType, targetState);
+		}
+	}
 
 	var grpSongs:FlxTypedGroup<Alphabet>;
 	var grpCapsules:SongCapsuleGroup;
@@ -516,7 +564,7 @@ class FreeplayState extends MusicBeatSubstate
 
 		grpDifficulties = new FlxTypedSpriteGroup<DifficultySprite>(-300, 80);
 		add(grpDifficulties);
-		difficultyDots = new FlxSpriteGroup();
+		difficultyDots = new FlxTypedSpriteGroup<DifficultyDot>(DEFAULT_DOTS_GROUP_POS[0], DEFAULT_DOTS_GROUP_POS[1]);
 
 		add(backingImage);
 		// ? changed offset
@@ -551,7 +599,7 @@ class FreeplayState extends MusicBeatSubstate
 			grpDifficulties.add(diffSprite);
 		}
 		ModsHelper.loadModDir(VsliceOptions.LAST_MOD.mod_dir); // ? load stuff for this Char's mod
-		refreshDifficultyDots();
+		buildDifficultyDots();
 
 		grpDifficulties.group.forEach(function(spr)
 		{
@@ -829,6 +877,8 @@ class FreeplayState extends MusicBeatSubstate
 		// Generates song list with the starter params (who our current character is, last remembered difficulty, etc.)
     	// Set this to false if you prefer the 50% transparency on the capsules when they first appear.
 		generateSongList(null, false);
+		updateDots();
+		fadeDots(true);
 
 		// dedicated camera for the state so we don't need to fuk around with camera scrolls from the mainmenu / elsewhere
 		funnyCam.bgColor = FlxColor.TRANSPARENT;
@@ -2026,7 +2076,7 @@ class FreeplayState extends MusicBeatSubstate
 		}
 
 		currentDifficulty = diffIdsCurrent[currentDifficultyIndex];
-		refreshDifficultyDots();
+		updateDots();
 
 		var daSong:Null<FreeplaySongData> = curCapsule.songData;
 		if (daSong != null)
@@ -2410,7 +2460,7 @@ class FreeplayState extends MusicBeatSubstate
 			// intendedScore = songScore ?? 0;
 			// intendedCompletion = Highscore.getRating(daSongCapsule.songData.songId, diffId);
 			diffIdsCurrent = daSongCapsule.songData.songDifficulties;
-			refreshDifficultyDots();
+			updateDots();
 			rememberedSongId = daSongCapsule.songData.songId;
 			backingCard?.setSongTexts(rememberedSongId);
 			changeDiff();
@@ -2420,7 +2470,7 @@ class FreeplayState extends MusicBeatSubstate
 			intendedScore = 0;
 			intendedCompletion = 0.0;
 			diffIdsCurrent = diffIdsTotal;
-			refreshDifficultyDots();
+			updateDots();
 			rememberedSongId = null;
 			backingCard?.setSongTexts(null);
 			rememberedDifficulty = Constants.DEFAULT_DIFFICULTY;
