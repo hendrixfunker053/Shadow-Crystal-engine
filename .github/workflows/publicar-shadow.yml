@@ -1,0 +1,93 @@
+
+  publicar:
+    needs: [buildAndroid, buildiOS, buildWindows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: write
+    steps:
+      - name: Preguntar en Discord
+        id: discord
+        env:
+          TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          USERNAME: hendrixfunker053
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat > ask.py <<'PY'
+          import json, os, sys, time, urllib.error, urllib.request
+
+          API = "https://discord.com/api/v10"
+
+          def api(url, data=None):
+              body = None
+              if isinstance(data, str):
+                  data = {"content": data}
+              if data:
+                  body = json.dumps(data).encode()
+              request = urllib.request.Request(url, body, {
+                  "Authorization": "Bot " + os.environ["TOKEN"].strip(),
+                  "Content-Type": "application/json",
+                  "User-Agent": "DiscordBot (https://github.com, 1.0)"})
+              for attempt in range(5):
+                  try:
+                      with urllib.request.urlopen(request, timeout=30) as response:
+                          return json.load(response)
+                  except urllib.error.HTTPError as error:
+                      if error.code != 429 and error.code < 500:
+                          raise
+                  except urllib.error.URLError:
+                      pass
+                  time.sleep(10)
+              sys.exit("Discord no responde")
+
+          def answer(value):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write(f"publicar={value}\n")
+
+          def find_user():
+              name = os.environ["USERNAME"]
+              for guild in api(f"{API}/users/@me/guilds"):
+                  for member in api(f"{API}/guilds/{guild['id']}/members/search?query={name}&limit=10"):
+                      if member["user"]["username"] == name:
+                          return member["user"]["id"]
+              sys.exit("El bot no comparte ningún servidor con " + name)
+
+          user = find_user()
+          dm = api(f"{API}/users/@me/channels", {"recipient_id": user})["id"]
+          base = f"{API}/channels/{dm}/messages"
+
+          last = api(base, f"Builds listas (Android, iOS y Windows). ¿Las publico en Releases? Responde **si** o **no** (tienes 1 hora).\n{os.environ['RUN_URL']}")["id"]
+          end = time.time() + 3600
+          while time.time() < end:
+              time.sleep(10)
+              for message in reversed(api(f"{base}?after={last}&limit=100")):
+                  last = message["id"]
+                  if message["author"]["id"] != user:
+                      continue
+                  words = message["content"].replace(",", " ").split()
+                  words = [w.lower().strip(".!¡") for w in words if not w.startswith("<@")]
+                  if words in (["si"], ["sí"]):
+                      answer("si")
+                      api(base, "Publicando...")
+                      sys.exit()
+                  if words == ["no"]:
+                      answer("no")
+                      api(base, "Vale, no se publica.")
+                      sys.exit()
+          api(base, "Se acabó el tiempo, no se publica.")
+          answer("no")
+          PY
+          python3 ask.py
+      - uses: actions/download-artifact@v4
+        if: steps.discord.outputs.publicar == 'si'
+        with:
+          path: builds
+      - name: Publicar en releases
+        if: steps.discord.outputs.publicar == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title "Shadow Crystal Engine" --notes "Última compilación"
+          find builds -type f \( -name '*.apk' -o -name '*.ipa' -o -name '*.zip' \) -exec gh release upload latest {} --clobber \;
