@@ -25,6 +25,11 @@ jobs:
           rm -rf assets
           git clone --depth 1 https://github.com/FunkinCrew/funkin.assets.git assets
 
+      - name: Descargar art (iconos que pide project.hxp)
+        run: |
+          rm -rf art
+          git clone --depth 1 https://github.com/FunkinCrew/funkin.art.git art
+
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
@@ -42,7 +47,10 @@ jobs:
       - name: Instalar librerias (hmm.json)
         run: |
           haxelib setup ~/haxelib
-          haxelib --global install hmm --quiet
+          # Mismos forks que usa el CI oficial de Funkin
+          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
+          haxelib --never newrepo
           haxelib --global run hmm install -q
 
       - name: Compilar lime para Android
