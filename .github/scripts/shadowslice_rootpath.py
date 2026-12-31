@@ -1,66 +1,50 @@
-
 #!/usr/bin/env python3
+"""Configura Shadow Slice para utilizar los assets del submódulo V-Slice."""
 
-"""Hace que Shadow Slice utilice los assets del submódulo V-Slice."""
-
+from pathlib import Path
 import glob
 import re
-import os
+
+ROOT = Path(__file__).resolve().parents[2]
+SUBMODULE = ROOT / "vslice_assets"
+
+if not SUBMODULE.is_dir():
+    raise FileNotFoundError(
+        f"No se encontró el submódulo V-Slice: {SUBMODULE}"
+    )
+
+if not any(SUBMODULE.iterdir()):
+    raise RuntimeError("El submódulo vslice_assets está vacío.")
 
 done = 0
-paths = set()
 
-# Comprobar que el submódulo de V-Slice esté disponible.
-if not os.path.isdir("vslice_assets"):
-    raise FileNotFoundError(
-        "No se encontró el submódulo vslice_assets. "
-        "Comprueba que esté inicializado."
+for path in glob.glob(str(ROOT / ".haxelib/**/ManifestResources.hx"), recursive=True):
+    p = Path(path)
+    s = p.read_text(encoding="utf-8")
+
+    pattern = (
+        r'^([ \t]*)(Assets\.defaultRootPath\s*=\s*rootPath;)'
     )
 
-# ManifestResources siempre puede contener la asignación.
-paths.update(
-    glob.glob(".haxelib/**/ManifestResources.hx", recursive=True)
-)
+    replacement = (
+        r'\1#if android\n'
+        r'\1rootPath = "shadowslice/";\n'
+        r'\1#end\n'
+        r'\1\2'
+    )
 
-# Buscar en todas las fuentes Haxe instaladas o generadas.
-for path in glob.glob("**/*.hx", recursive=True):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            text = f.read()
-    except (OSError, UnicodeDecodeError):
-        continue
+    new, n = re.subn(pattern, replacement, s, flags=re.M)
 
-    if "defaultRootPath" in text:
-        paths.add(path)
-
-# Acepta Assets o lime.utils.Assets y espacios en la asignación.
-pattern = re.compile(
-    r"(?m)^([ \t]*)(?:(?:lime\.utils\.)?Assets\.defaultRootPath"
-    r"[ \t]*=[ \t]*)[^;\r\n]+;",
-)
-
-replacement = r'\1Assets.defaultRootPath = "vslice_assets/";'
-
-for path in sorted(paths):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            text = f.read()
-    except (OSError, UnicodeDecodeError):
-        continue
-
-    new_text, replacements = pattern.subn(replacement, text)
-
-    if replacements:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new_text)
-
-        done += replacements
-        print(f"{path}: {replacements} asignación(es) reemplazada(s)")
-
-print(f"shadowslice rootpath: {done} asignación(es) modificadas")
+    if n:
+        p.write_text(new, encoding="utf-8")
+        print(f"Parcheado: {p}")
+        done += n
 
 if done == 0:
-    raise AssertionError(
-        "no se encontró ninguna asignación de Assets.defaultRootPath "
-        "compatible"
+    raise RuntimeError(
+        "No se encontró la plantilla ManifestResources.hx "
+        "o ya estaba parcheada."
     )
+
+print(f"Shadow Slice configurado correctamente: {done} parche(s).")
+print(f"Submódulo V-Slice: {SUBMODULE}")
