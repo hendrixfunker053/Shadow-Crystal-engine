@@ -22,6 +22,7 @@ class OptionsState extends MusicBeatState
 		#end
 		#if TRANSLATIONS_ALLOWED , 'Language' #end
 		#if mobile , 'Open Data Folder' #end
+		#if android , 'Switch Engine' #end
 	];
 	private var grpOptions:FlxTypedGroup<Alphabet>;
 	private static var curSelected:Int = 0;
@@ -54,6 +55,12 @@ class OptionsState extends MusicBeatState
 			case 'Open Data Folder':
 				mobile.DataFolder.open();
 			#end
+			#if android
+			case 'Switch Engine':
+				ClientPrefs.saveSettings();
+				FlxG.save.flush();
+				mobile.EngineSwitch.openVSlice();
+			#end
 		}
 	}
 
@@ -77,6 +84,8 @@ class OptionsState extends MusicBeatState
 
 		#if android
 		if (!showDataFolder()) options.remove('Open Data Folder');
+		// Oculto si este APK no incluye V-Slice, o si se abrio Opciones desde una cancion.
+		if (onPlayState || !mobile.EngineSwitch.isAvailable()) options.remove('Switch Engine');
 		#end
 
 		grpOptions = new FlxTypedGroup<Alphabet>();

@@ -1,0 +1,94 @@
+name: V-Slice engine (Android)
+
+# Fase 1: compila vslice_engine/ solo y guarda el proyecto Android generado,
+# que es lo que hace falta para fusionarlo dentro del APK de Shadow Crystal.
+on:
+  workflow_dispatch:
+    inputs:
+      ndk:
+        description: Version del NDK
+        default: r28c
+
+jobs:
+  vslice:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vslice_engine
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Descargar assets oficiales
+        run: |
+          rm -rf assets
+          git clone --depth 1 https://github.com/FunkinCrew/funkin.assets.git assets
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: ${{ inputs.ndk }}
+
+      - uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.7
+
+      - name: Instalar librerias (hmm.json)
+        run: |
+          haxelib setup ~/haxelib
+          haxelib --global install hmm --quiet
+          haxelib --global run hmm install -q
+
+      - name: Compilar lime para Android
+        run: |
+          LIME=$(haxelib libpath lime)
+          git -C "$LIME" submodule update --init --recursive
+          haxelib run lime config ANDROID_SDK $ANDROID_HOME
+          haxelib run lime config ANDROID_NDK_ROOT ${{ steps.ndk.outputs.ndk-path }}
+          haxelib run lime config JAVA_HOME $JAVA_HOME
+          haxelib run lime config ANDROID_SETUP true
+          haxelib run lime rebuild tools
+          haxelib run lime rebuild android -release -arm64
+
+      - name: Compilar V-Slice
+        run: |
+          set -o pipefail
+          haxelib run lime build android -release \
+            -DEXCLUDE_ARMV7 \
+            -DNO_FEATURE_MOBILE_ADVERTISEMENTS \
+            -DNO_FEATURE_MOBILE_IAP \
+            -DNO_FEATURE_MOBILE_IAR \
+            -DNO_FEATURE_MOBILE_AGESIGNALS \
+            -DNO_FEATURE_NEWGROUNDS 2>&1 | tee compile.log
+
+      - name: Informe para la fusion
+        if: always()
+        run: |
+          mkdir -p ../report
+          cp compile.log ../report/ || true
+          haxelib list > ../report/haxelib.txt || true
+          APK=$(find export -name '*.apk' | head -n 1)
+          if [ -n "$APK" ]; then unzip -l "$APK" > ../report/apk-files.txt; fi
+          BIN=$(dirname "$(find export -name settings.gradle | head -n 1)")
+          if [ -f "$BIN/settings.gradle" ]; then
+            tar --exclude=assets --exclude=build --exclude='*.so' --exclude=.gradle \
+              -czf ../report/android-project.tar.gz -C "$BIN" .
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vslice-report
+          path: report
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vslice-apk
+          path: vslice_engine/export/**/*.apk
+          retention-days: 3
