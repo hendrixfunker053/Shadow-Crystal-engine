@@ -57,7 +57,7 @@ class PolymodHandler
     #elseif REDIRECT_ASSETS_FOLDER
     '../../../../example_mods'
     #else
-    'mods'
+    'shadowSliceMods'
     #end;
 
   static final CORE_FOLDER:Null<String> =

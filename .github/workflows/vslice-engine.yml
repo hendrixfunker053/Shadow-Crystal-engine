@@ -53,6 +53,9 @@ jobs:
           haxelib --never newrepo
           haxelib --global run hmm install -q
 
+      - name: Separar las clases Java de Shadow Slice
+        run: python3 ../.github/scripts/shadowslice_rename.py
+
       - name: Dependencias de Linux para lime.ndll
         run: |
           sudo apt-get update
@@ -86,6 +89,14 @@ jobs:
             -DNO_FEATURE_MOBILE_IAR \
             -DNO_FEATURE_MOBILE_AGESIGNALS \
             -DNO_FEATURE_NEWGROUNDS 2>&1 | tee compile.log
+
+      - name: Comprobar que no queden clases sin renombrar
+        run: |
+          APK=$(find export -name '*.apk' | head -n 1)
+          unzip -p "$APK" 'classes*.dex' > /tmp/dex.bin
+          if grep -a -o -E 'Lorg/(haxe/(lime|extension)|libsdl/app)/[A-Za-z0-9_$]+' /tmp/dex.bin | sort -u | grep .; then
+            echo "Quedaron clases con el paquete viejo"; exit 1
+          fi
 
       - name: Informe para la fusion
         if: always()
