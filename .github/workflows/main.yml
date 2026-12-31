@@ -41,7 +41,33 @@ jobs:
         with:
           submodules: recursive
 
+      # Si nada de Shadow Slice cambio, se reutiliza el proyecto ya compilado
+      - name: Clave de Shadow Slice
+        id: key
+        working-directory: .
+        run: echo "assets=$(git rev-parse HEAD:vslice_assets)" >> "$GITHUB_OUTPUT"
+
+      - name: Buscar Shadow Slice ya compilado
+        id: slice
+        uses: actions/cache@v4
+        with:
+          path: slice.tar
+          key: slice-${{ steps.key.outputs.assets }}-${{ hashFiles('vslice_engine/**', '.github/scripts/shadowslice_re*.py', '.github/scripts/shadowslice_ro*.py', '.github/workflows/main.yml') }}
+
+      - name: Cache de compilacion C++ de Shadow Slice
+        if: steps.slice.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.hxcpp_cache
+          key: hxcpp-slice-${{ github.sha }}
+          restore-keys: hxcpp-slice-
+
+      - name: Activar cache de hxcpp
+        if: steps.slice.outputs.cache-hit != 'true'
+        run: echo "HXCPP_COMPILE_CACHE=$HOME/.hxcpp_cache" >> "$GITHUB_ENV"
+
       - name: Preparar V-Slice assets
+        if: steps.slice.outputs.cache-hit != 'true'
         working-directory: .
         run: |
           if [ ! -d vslice_assets ]; then
@@ -59,26 +85,31 @@ jobs:
           cp -a vslice_assets/. vslice_engine/assets/
 
       - name: Descargar art
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           rm -rf art
           git clone --depth 1 \
             https://github.com/FunkinCrew/funkin.art.git art
 
       - uses: actions/setup-java@v4
+        if: steps.slice.outputs.cache-hit != 'true'
         with:
           distribution: zulu
           java-version: 17
 
       - uses: nttld/setup-ndk@v1
+        if: steps.slice.outputs.cache-hit != 'true'
         id: ndk
         with:
           ndk-version: r28c
 
       - uses: krdlab/setup-haxe@master
+        if: steps.slice.outputs.cache-hit != 'true'
         with:
           haxe-version: 4.3.7
 
       - name: Instalar librerías
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           haxelib setup ~/haxelib
 
@@ -94,12 +125,15 @@ jobs:
           haxelib --global run hmm install -q
 
       - name: Separar clases Java de Shadow Slice
+        if: steps.slice.outputs.cache-hit != 'true'
         run: python3 ../.github/scripts/shadowslice_rename.py
 
       - name: Configurar raíz de assets
+        if: steps.slice.outputs.cache-hit != 'true'
         run: python3 ../.github/scripts/shadowslice_rootpath.py
 
       - name: Dependencias Linux
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -115,6 +149,7 @@ jobs:
             libxcursor-dev libxfixes-dev libxss-dev libxtst-dev
 
       - name: Compilar Lime para Android
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           LIME=$(haxelib libpath lime)
 
@@ -132,6 +167,7 @@ jobs:
           haxelib run lime rebuild android -release -arm64
 
       - name: Compilar V-Slice
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
 
@@ -145,6 +181,7 @@ jobs:
             2>&1 | tee compile.log
 
       - name: Comprobar clases Java
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           APK=$(find export -name '*.apk' | head -n 1)
 
@@ -163,6 +200,7 @@ jobs:
           fi
 
       - name: Empaquetar proyecto Shadow Slice
+        if: steps.slice.outputs.cache-hit != 'true'
         run: |
           BIN=$(dirname "$(find export -name settings.gradle | head -n 1)")
 
@@ -183,6 +221,7 @@ jobs:
           path: slice.tar
           if-no-files-found: error
           retention-days: 1
+          compression-level: 1
 
   # ==========================================
   # SHADOW CRYSTAL + SHADOW SLICE: ANDROID
@@ -352,6 +391,7 @@ jobs:
         uses: actions/upload-artifact@v4.3.4
         with:
           name: androidBuild
+          compression-level: 1
           path: export/release/android/bin/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
 
