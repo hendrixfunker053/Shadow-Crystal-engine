@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
 """Hace que Shadow Slice busque sus assets en assets/shadowslice/."""
+
 import glob
 import re
 
 done = 0
-paths = set(glob.glob(".haxelib/**/ManifestResources.hx", recursive=True))
+paths = set()
 
-# Buscar también cualquier archivo Haxe que use defaultRootPath.
-for path in glob.glob(".haxelib/**/*", recursive=True):
-    if path.lower().endswith(".hx"):
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                text = f.read()
-        except (OSError, UnicodeDecodeError):
-            continue
+# ManifestResources siempre puede contener la asignación.
+paths.update(glob.glob(".haxelib/**/ManifestResources.hx", recursive=True))
 
-        if "defaultRootPath" in text:
-            paths.add(path)
+# Buscar en todas las fuentes Haxe instaladas o generadas.
+for path in glob.glob("**/*.hx", recursive=True):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        continue
 
+    if "defaultRootPath" in text:
+        paths.add(path)
+
+# Acepta Assets o lime.utils.Assets y espacios en la asignación.
 pattern = re.compile(
-    r'^([ \t]*)(Assets\.defaultRootPath\s*=\s*rootPath\s*;)',
-    re.MULTILINE,
+    r"(?m)^([ \t]*)(?:(?:lime\.utils\.)?Assets\.defaultRootPath"
+    r"[ \t]*=[ \t]*)[^;\r\n]+;",
 )
+
+replacement = r'\1Assets.defaultRootPath = "assets/shadowslice/";'
 
 for path in sorted(paths):
     try:
@@ -30,13 +36,18 @@ for path in sorted(paths):
     except (OSError, UnicodeDecodeError):
         continue
 
-    replacement = r'\1Assets.defaultRootPath = "assets/shadowslice/";'
-    new_text = pattern.sub(replacement, text)
+    new_text, replacements = pattern.subn(replacement, text)
 
-    if new_text != text:
+    if replacements:
         with open(path, "w", encoding="utf-8") as f:
             f.write(new_text)
-        done += 1
+        done += replacements
+        print(f"{path}: {replacements} asignación(es) reemplazada(s)")
 
 print(f"shadowslice rootpath: {done} archivos editados")
-assert done, "no se encontró ninguna asignación defaultRootPath"
+
+if done == 0:
+    raise AssertionError(
+        "no se encontró ninguna asignación de Assets.defaultRootPath "
+        "compatible"
+    )
