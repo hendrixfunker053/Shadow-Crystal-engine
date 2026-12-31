@@ -53,10 +53,19 @@ jobs:
           haxelib --never newrepo
           haxelib --global run hmm install -q
 
+      - name: Dependencias de Linux para lime.ndll
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev \
+            libgl-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev
+
       - name: Compilar lime para Android
         run: |
           LIME=$(haxelib libpath lime)
           git -C "$LIME" submodule update --init --recursive
+          # El lime de Git no trae lime.ndll: hay que compilarlo antes de usar lime
+          haxelib run lime rebuild hxcpp -nocffi
+          haxelib run lime rebuild linux -64 -release -nocffi
           haxelib run lime config ANDROID_SDK $ANDROID_HOME
           haxelib run lime config ANDROID_NDK_ROOT ${{ steps.ndk.outputs.ndk-path }}
           haxelib run lime config JAVA_HOME $JAVA_HOME
