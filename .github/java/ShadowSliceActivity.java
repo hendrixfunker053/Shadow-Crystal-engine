@@ -1,0 +1,69 @@
+package Hendrix.shadowslice.fnf;
+
+import android.util.Log;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+/** Carga las librerias de Shadow Slice desde assets, sin chocar con las de Shadow Crystal. */
+public class ShadowSliceActivity extends MainActivity
+{
+	private static final String DIR = "shadowslice_libs/arm64-v8a";
+
+	@Override
+	public void loadLibraries()
+	{
+		try
+		{
+			long stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
+			File out = new File(getNoBackupFilesDir(), "shadowslice_libs_" + stamp);
+			out.mkdirs();
+
+			for (String name : getLibraries())
+			{
+				String file = "lib" + name + ".so";
+				File target = new File(out, file);
+				if (!target.exists() && !extract(file, target))
+				{
+					System.loadLibrary(name); // no venia aparte: se usa la del APK
+					continue;
+				}
+				System.load(target.getAbsolutePath());
+			}
+		}
+		catch (Exception e)
+		{
+			Log.e("ShadowSlice", "No se pudieron cargar las librerias", e);
+			throw new UnsatisfiedLinkError(e.toString());
+		}
+	}
+
+	private boolean extract(String file, File target) throws IOException
+	{
+		String[] all = getAssets().list(DIR);
+		if (all == null || !java.util.Arrays.asList(all).contains(file)) return false;
+
+		File temp = new File(target.getPath() + ".tmp");
+		try (InputStream in = getAssets().open(DIR + "/" + file); OutputStream os = new FileOutputStream(temp))
+		{
+			byte[] buffer = new byte[65536];
+			int n;
+			while ((n = in.read(buffer)) > 0) os.write(buffer, 0, n);
+		}
+		target.getParentFile().mkdirs();
+		if (!temp.renameTo(target)) throw new IOException("No se pudo guardar " + file);
+		target.setReadOnly();
+		return true;
+	}
+
+	@Override
+	protected String getMainSharedObject()
+	{
+		long stamp = 0;
+		try { stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime; }
+		catch (Exception e) { Log.e("ShadowSlice", "Sin info del paquete", e); }
+		return new File(getNoBackupFilesDir(), "shadowslice_libs_" + stamp + "/libApplicationMain.so").getAbsolutePath();
+	}
+}

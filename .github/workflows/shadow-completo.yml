@@ -1,0 +1,238 @@
+name: Shadow Crystal + Shadow Slice (Android)
+on: workflow_dispatch
+
+jobs:
+  vslice:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vslice_engine
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Descargar assets oficiales
+        run: |
+          rm -rf assets
+          git clone --depth 1 https://github.com/FunkinCrew/funkin.assets.git assets
+
+      - name: Descargar art (iconos que pide project.hxp)
+        run: |
+          rm -rf art
+          git clone --depth 1 https://github.com/FunkinCrew/funkin.art.git art
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r28c
+
+      - uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.7
+
+      - name: Instalar librerias (hmm.json)
+        run: |
+          haxelib setup ~/haxelib
+          # Mismos forks que usa el CI oficial de Funkin
+          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
+          haxelib --never newrepo
+          haxelib --global run hmm install -q
+
+      - name: Separar las clases Java de Shadow Slice
+        run: python3 ../.github/scripts/shadowslice_rename.py
+
+      - name: Assets de Shadow Slice en su propia carpeta
+        run: python3 ../.github/scripts/shadowslice_rootpath.py
+
+      - name: Dependencias de Linux para lime.ndll
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev \
+            libgl-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev \
+            libwayland-bin libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev libudev-dev \
+            libibus-1.0-dev libpipewire-0.3-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev
+
+      - name: Compilar lime para Android
+        run: |
+          LIME=$(haxelib libpath lime)
+          git -C "$LIME" submodule update --init --recursive
+          # El lime de Git no trae lime.ndll: hay que compilarlo antes de usar lime
+          haxelib run lime rebuild hxcpp -nocffi
+          haxelib run lime rebuild linux -64 -release -nocffi
+          haxelib run lime config ANDROID_SDK $ANDROID_HOME
+          haxelib run lime config ANDROID_NDK_ROOT ${{ steps.ndk.outputs.ndk-path }}
+          haxelib run lime config JAVA_HOME $JAVA_HOME
+          haxelib run lime config ANDROID_SETUP true
+          haxelib run lime rebuild tools
+          haxelib run lime rebuild android -release -arm64
+
+      - name: Compilar V-Slice
+        run: |
+          set -o pipefail
+          haxelib run lime build android -release \
+            -DEXCLUDE_ARMV7 \
+            -DNO_FEATURE_MOBILE_ADVERTISEMENTS \
+            -DNO_FEATURE_MOBILE_IAP \
+            -DNO_FEATURE_MOBILE_IAR \
+            -DNO_FEATURE_MOBILE_AGESIGNALS \
+            -DNO_FEATURE_NEWGROUNDS 2>&1 | tee compile.log
+
+      - name: Comprobar que no queden clases sin renombrar
+        run: |
+          APK=$(find export -name '*.apk' | head -n 1)
+          unzip -p "$APK" 'classes*.dex' > /tmp/dex.bin
+          if grep -a -o -E 'Lorg/(haxe/(lime|extension)|libsdl/app)/[A-Za-z0-9_$]+' /tmp/dex.bin | sort -u | grep .; then
+            echo "Quedaron clases con el paquete viejo"; exit 1
+          fi
+
+      - name: Empaquetar el proyecto para la fusion
+        run: |
+          BIN=$(dirname "$(find export -name settings.gradle | head -n 1)")
+          tar --exclude=./app/build --exclude=.gradle -cf ../slice.tar -C "$BIN" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slice-project
+          path: slice.tar
+          retention-days: 1
+
+  completo:
+    needs: vslice
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4.1.7
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r21e
+          local-cache: true
+
+      - uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.7
+
+      - name: Restore Haxelib cache
+        id: haxelib-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/haxelib
+          key: haxelib-android-4.3.7-${{ hashFiles('setup/unix.sh') }}
+
+      - name: Restore hxcpp cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.hxcpp_cache
+          key: hxcpp-android-${{ github.sha }}
+          restore-keys: hxcpp-android-
+
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('Project.xml', 'project/android/**/*.gradle') }}
+          restore-keys: gradle-
+
+      - name: Install Haxelib
+        run: |
+          mkdir -p ~/.hxcpp_cache
+          echo "HXCPP_COMPILE_CACHE=$HOME/.hxcpp_cache" >> $GITHUB_ENV
+          echo "::notice title=hxcpp cache (restored)::$(du -sh ~/.hxcpp_cache | cut -f1)"
+
+          haxelib setup ~/haxelib
+
+          if [ "${{ steps.haxelib-cache.outputs.cache-hit }}" != "true" ]; then
+            haxelib install hxcpp --quiet
+            chmod +x ./setup/unix.sh
+            sh ./setup/unix.sh
+          fi
+
+      - name: Use bundled Lua
+        run: |
+          LUA_PATH=$(haxelib libpath linc_luajit)
+          for LIB in "$LUA_PATH"/lib/lua/lib/Android/*.a; do
+            printf '!<arch>\n' > "$LIB"
+          done
+
+      - name: Setup Android
+        run: |
+          haxelib run lime config ANDROID_SDK $ANDROID_HOME
+          haxelib run lime config ANDROID_NDK_ROOT ${{ steps.setup-ndk.outputs.ndk-path }}
+          haxelib run lime config JAVA_HOME $JAVA_HOME
+          haxelib run lime config ANDROID_SETUP true
+
+      - name: Skip SScript configuration mode
+        run: echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> ~/settings.cocoa
+
+      - name: Prepare signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+            echo "SIGNING_FLAG=-D ANDROID_SIGNING" >> $GITHUB_ENV
+          else
+            echo "ANDROID_KEYSTORE_BASE64 secret not found, building with debug keystore"
+          fi
+
+      - name: Build Android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+
+          if ! haxelib run lime build android -D officialBuild $SIGNING_FLAG 2>&1 | tee compile.log; then
+            grep -n -i -E "error|failed|exception" compile.log | tail -n 40 > errors.log || true
+
+            echo "::error title=lime build android (errors)::$(sed 's/%/%25/g' errors.log | awk '{printf "%s%%0A", $0}')"
+            echo "::error title=lime build android (tail)::$(tail -n 60 compile.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
+            exit 1
+          fi
+
+          echo "::notice title=hxcpp cache (after build)::$(du -sh ~/.hxcpp_cache | cut -f1)"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: slice-project
+
+      - name: Meter Shadow Slice en Shadow Crystal
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir slice && tar -xf slice.tar -C slice && rm slice.tar
+          BIN=export/release/android/bin
+          python3 .github/scripts/shadowslice_merge.py "$PWD/slice" "$PWD/$BIN"
+          rm -rf "$BIN/app/build/outputs"
+          cd $BIN
+          chmod +x gradlew
+          if [ -n "$SIGNING_FLAG" ]; then ./gradlew assembleRelease; else ./gradlew assembleDebug; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shadow-crystal-completo
+          path: export/release/android/bin/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 3

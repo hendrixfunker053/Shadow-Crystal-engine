@@ -17,7 +17,7 @@ import org.haxe.extension.Extension;
  */
 public class EngineSwitch
 {
-	private static final String VSLICE_ACTIVITY = "org.haxe.vslice.lime.GameActivity";
+	private static final String VSLICE_ACTIVITY = "Hendrix.shadowslice.fnf.ShadowSliceActivity";
 
 	public static boolean isAvailable()
 	{
