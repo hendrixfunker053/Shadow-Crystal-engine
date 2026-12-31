@@ -69,4 +69,12 @@ if os.path.exists(hp) and os.path.exists(sp):
         h = re.sub(KEY, lambda x: x.group(1) + str(max(int(x.group(2)), int(s2.group(2)))), h)
         open(hp, 'w').write(h)
 
+# 7. Memoria para Gradle y no recomprimir lo que ya viene comprimido
+hp = f'{H}/gradle.properties'
+props = open(hp).read() if os.path.exists(hp) else ''
+props = re.sub(r'(?m)^org\.gradle\.jvmargs=.*\n?', '', props)
+open(hp, 'w').write(props.rstrip('\n') + '\norg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\n')
+with open(f'{H}/app/build.gradle', 'a') as f:
+    f.write("\nandroid {\n\tandroidResources {\n\t\tnoCompress 'ogg', 'mp3', 'mp4', 'mkv', 'astc', 'png'\n\t}\n}\n")
+
 print('fusion lista; librerias:', sorted(libs), 'dependencias extra:', extra)
