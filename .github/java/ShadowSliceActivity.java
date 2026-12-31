@@ -1,16 +1,37 @@
 package Hendrix.shadowslice.fnf;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import org.haxe.vslice.extension.Extension;
 
 /** Carga las librerias de Shadow Slice desde assets, sin chocar con las de Shadow Crystal. */
 public class ShadowSliceActivity extends MainActivity
 {
 	private static final String DIR = "shadowslice_libs/arm64-v8a";
+
+	/** Se llama desde Haxe: abre Shadow Crystal y cierra este proceso. */
+	public static void backToShadowCrystal()
+	{
+		final Activity activity = Extension.mainActivity;
+		if (activity == null) return;
+
+		activity.runOnUiThread(() ->
+		{
+			Intent intent = activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
+			if (intent == null) return;
+			intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+			activity.startActivity(intent);
+			new Handler(Looper.getMainLooper()).postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 600);
+		});
+	}
 
 	@Override
 	public void loadLibraries()

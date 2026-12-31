@@ -213,9 +213,18 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     });
     #end
     #if android
-    createItem('OPEN DATA FOLDER', function()
+    createItem('GO TO SHADOW CRYSTAL', function()
     {
-      funkin.external.android.DataFolderUtil.openDataFolder();
+      funkin.save.Save.instance.flush();
+      try
+      {
+        var back:Dynamic = lime.system.JNI.createStaticMethod('Hendrix/shadowslice/fnf/ShadowSliceActivity', 'backToShadowCrystal', '()V');
+        if (back != null) back();
+      }
+      catch (e)
+      {
+        trace('No se pudo volver a Shadow Crystal: ' + e);
+      }
     });
     #end
     #if FEATURE_NEWGROUNDS
