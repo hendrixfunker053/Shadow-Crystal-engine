@@ -4,24 +4,39 @@ import glob
 import re
 
 done = 0
-paths = set(glob.glob('.haxelib/**/ManifestResources.hx', recursive=True))
+paths = set(glob.glob(".haxelib/**/ManifestResources.hx", recursive=True))
 
-# Buscar también archivos con otra capitalización o ubicación.
-for path in glob.glob('.haxelib/**/*', recursive=True):
-    if path.lower().endswith('.hx'):
+# Buscar también cualquier archivo Haxe que use defaultRootPath.
+for path in glob.glob(".haxelib/**/*", recursive=True):
+    if path.lower().endswith(".hx"):
         try:
-            text = open(path, encoding='utf-8').read()
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
         except (OSError, UnicodeDecodeError):
             continue
-        if 'defaultRootPath' in text:
+
+        if "defaultRootPath" in text:
             paths.add(path)
 
-for path in sorted(paths):
-    with open(path, encoding='utf-8') as f:
-        text = f.read()
+pattern = re.compile(
+    r'^([ \t]*)(Assets\.defaultRootPath\s*=\s*rootPath\s*;)',
+    re.MULTILINE,
+)
 
-    pattern = re.compile(
-        r'^([ \t]*)(Assets\.defaultRootPath\s*=\s*rootPath\s*;)',
-        re.MULTILINE,
-    )
-    new
+for path in sorted(paths):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError):
+        continue
+
+    replacement = r'\1Assets.defaultRootPath = "assets/shadowslice/";'
+    new_text = pattern.sub(replacement, text)
+
+    if new_text != text:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new_text)
+        done += 1
+
+print(f"shadowslice rootpath: {done} archivos editados")
+assert done, "no se encontró ninguna asignación defaultRootPath"
