@@ -1,5 +1,5 @@
 
-name: Build
+name: Build Shadow Crystal + Shadow Slice
 
 on:
   push:
@@ -25,7 +25,171 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  # ==========================================
+  # SHADOW SLICE: COMPILACIÓN INDEPENDIENTE
+  # ==========================================
+
+  vslice:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vslice_engine
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Preparar V-Slice assets
+        working-directory: .
+        run: |
+          if [ ! -d vslice_assets ]; then
+            echo "V-Slice assets submodule not found"
+            exit 1
+          fi
+
+          if [ -z "$(ls -A vslice_assets)" ]; then
+            echo "V-Slice assets submodule is empty"
+            exit 1
+          fi
+
+          rm -rf vslice_engine/assets
+          mkdir -p vslice_engine/assets
+          cp -a vslice_assets/. vslice_engine/assets/
+
+      - name: Descargar art
+        run: |
+          rm -rf art
+          git clone --depth 1 \
+            https://github.com/FunkinCrew/funkin.art.git art
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r28c
+
+      - uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.7
+
+      - name: Instalar librerías
+        run: |
+          haxelib setup ~/haxelib
+
+          haxelib --never --global git haxelib \
+            https://github.com/FunkinCrew/haxelib.git \
+            funkin-patches --skip-dependencies
+
+          haxelib --never --global git hmm \
+            https://github.com/FunkinCrew/hmm \
+            funkin-patches
+
+          haxelib --never newrepo
+          haxelib --global run hmm install -q
+
+      - name: Separar clases Java de Shadow Slice
+        run: python3 ../.github/scripts/shadowslice_rename.py
+
+      - name: Configurar raíz de assets
+        run: python3 ../.github/scripts/shadowslice_rootpath.py
+
+      - name: Dependencias Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            g++ libx11-dev libxi-dev libxext-dev \
+            libxinerama-dev libxrandr-dev \
+            libgl-dev libgl1-mesa-dev libglu1-mesa-dev \
+            libasound2-dev libpulse-dev \
+            libwayland-bin libwayland-dev wayland-protocols \
+            libxkbcommon-dev libdecor-0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev \
+            libdrm-dev libgbm-dev libdbus-1-dev libudev-dev \
+            libibus-1.0-dev libpipewire-0.3-dev \
+            libxcursor-dev libxfixes-dev libxss-dev libxtst-dev
+
+      - name: Compilar Lime para Android
+        run: |
+          LIME=$(haxelib libpath lime)
+
+          git -C "$LIME" submodule update --init --recursive
+
+          haxelib run lime rebuild hxcpp -nocffi
+          haxelib run lime rebuild linux -64 -release -nocffi
+
+          haxelib run lime config ANDROID_SDK $ANDROID_HOME
+          haxelib run lime config ANDROID_NDK_ROOT ${{ steps.ndk.outputs.ndk-path }}
+          haxelib run lime config JAVA_HOME $JAVA_HOME
+          haxelib run lime config ANDROID_SETUP true
+
+          haxelib run lime rebuild tools
+          haxelib run lime rebuild android -release -arm64
+
+      - name: Compilar V-Slice
+        run: |
+          set -o pipefail
+
+          haxelib run lime build android -release \
+            -DEXCLUDE_ARMV7 \
+            -DNO_FEATURE_MOBILE_ADVERTISEMENTS \
+            -DNO_FEATURE_MOBILE_IAP \
+            -DNO_FEATURE_MOBILE_IAR \
+            -DNO_FEATURE_MOBILE_AGESIGNALS \
+            -DNO_FEATURE_NEWGROUNDS \
+            2>&1 | tee compile.log
+
+      - name: Comprobar clases Java
+        run: |
+          APK=$(find export -name '*.apk' | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "No APK generated"
+            exit 1
+          fi
+
+          unzip -p "$APK" 'classes*.dex' > /tmp/dex.bin
+
+          if grep -a -o -E \
+            'Lorg/(haxe/(lime|extension)|libsdl/app)/[A-Za-z0-9_$]+' \
+            /tmp/dex.bin | sort -u | grep .; then
+            echo "Old Java package classes remain"
+            exit 1
+          fi
+
+      - name: Empaquetar proyecto Shadow Slice
+        run: |
+          BIN=$(dirname "$(find export -name settings.gradle | head -n 1)")
+
+          if [ -z "$BIN" ] || [ ! -d "$BIN" ]; then
+            echo "Android Gradle project not found"
+            exit 1
+          fi
+
+          tar \
+            --exclude=./app/build \
+            --exclude=.gradle \
+            -cf ../slice.tar \
+            -C "$BIN" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slice-project
+          path: slice.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # ==========================================
+  # SHADOW CRYSTAL + SHADOW SLICE: ANDROID
+  # ==========================================
+
   buildAndroid:
+    needs: vslice
     runs-on: ubuntu-latest
 
     steps:
@@ -75,6 +239,7 @@ jobs:
         run: |
           mkdir -p ~/.hxcpp_cache
           echo "HXCPP_COMPILE_CACHE=$HOME/.hxcpp_cache" >> $GITHUB_ENV
+
           echo "::notice title=hxcpp cache (restored)::$(du -sh ~/.hxcpp_cache | cut -f1)"
 
           haxelib setup ~/haxelib
@@ -88,6 +253,7 @@ jobs:
       - name: Use bundled Lua
         run: |
           LUA_PATH=$(haxelib libpath linc_luajit)
+
           for LIB in "$LUA_PATH"/lib/lua/lib/Android/*.a; do
             printf '!<arch>\n' > "$LIB"
           done
@@ -100,7 +266,8 @@ jobs:
           haxelib run lime config ANDROID_SETUP true
 
       - name: Skip SScript configuration mode
-        run: echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> ~/settings.cocoa
+        run: |
+          echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> ~/settings.cocoa
 
       - name: Prepare signing key
         env:
@@ -110,10 +277,10 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
             echo "SIGNING_FLAG=-D ANDROID_SIGNING" >> $GITHUB_ENV
           else
-            echo "ANDROID_KEYSTORE_BASE64 secret not found, building with debug keystore"
+            echo "ANDROID_KEYSTORE_BASE64 secret not found, using debug keystore"
           fi
 
-      - name: Build Android
+      - name: Build Shadow Crystal Android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -125,6 +292,7 @@ jobs:
             grep -n -i -E "error|failed|exception" compile.log | tail -n 40 > errors.log || true
 
             echo "::error title=lime build android (errors)::$(sed 's/%/%25/g' errors.log | awk '{printf "%s%%0A", $0}')"
+
             echo "::error title=lime build android (tail)::$(tail -n 60 compile.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
 
             exit 1
@@ -132,9 +300,41 @@ jobs:
 
           echo "::notice title=hxcpp cache (after build)::$(du -sh ~/.hxcpp_cache | cut -f1)"
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: slice-project
+          path: .
+
+      - name: Integrar Shadow Slice en Shadow Crystal
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir slice
+          tar -xf slice.tar -C slice
+          rm slice.tar
+
+          BIN=export/release/android/bin
+
+          python3 .github/scripts/shadowslice_merge.py \
+            "$PWD/slice" "$PWD/$BIN"
+
+          rm -rf "$BIN/app/build/outputs"
+
+          cd "$BIN"
+          chmod +x gradlew
+
+          if [ -n "$SIGNING_FLAG" ]; then
+            ./gradlew assembleRelease
+          else
+            ./gradlew assembleDebug
+          fi
+
       - name: Verify APK
         run: |
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+
           APKS=$(find export/release/android/bin/app/build/outputs/apk -name "*.apk")
 
           if [ -z "$APKS" ]; then
@@ -148,12 +348,16 @@ jobs:
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
           done
 
-      - name: Upload artifact
+      - name: Upload Android artifact
         uses: actions/upload-artifact@v4.3.4
         with:
           name: androidBuild
           path: export/release/android/bin/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+  # ==========================================
+  # iOS
+  # ==========================================
 
   buildiOS:
     runs-on: macos-15
@@ -185,7 +389,6 @@ jobs:
         run: |
           mkdir -p ~/.hxcpp_cache
           echo "HXCPP_COMPILE_CACHE=$HOME/.hxcpp_cache" >> $GITHUB_ENV
-          echo "::notice title=hxcpp cache (restored)::$(du -sh ~/.hxcpp_cache | cut -f1)"
 
           haxelib setup ~/haxelib
 
@@ -198,12 +401,15 @@ jobs:
       - name: Use bundled Lua
         run: |
           LUA_PATH=$(arch -x86_64 haxelib libpath linc_luajit)
+
           mkdir -p "$LUA_PATH/lib/lua/lib/iPhone"
+
           printf '!<arch>\n' > "$LUA_PATH/lib/lua/lib/iPhone/libluajit.iphoneos-64.a"
           printf '!<arch>\n' > "$LUA_PATH/lib/lua/lib/iPhone/libluajit.iphonesim-64.a"
 
       - name: Skip SScript configuration mode
-        run: echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> ~/settings.cocoa
+        run: |
+          echo 'oy9:showMacroty8:loopCosti25y10:includeAllfg' >> ~/settings.cocoa
 
       - name: Build iOS
         run: |
@@ -211,14 +417,18 @@ jobs:
 
           if ! ls export/release/ios/*.xcodeproj > /dev/null 2>&1; then
             echo "::error title=lime build ios::$(tail -n 60 compile.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
             arch -x86_64 haxe -version 2>&1 | sed 's/^/::error title=haxe::/'
+
             arch -x86_64 haxelib list 2>&1 | head -n 40 | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=haxelib list::/'
+
             exit 1
           fi
 
       - name: Create Xcode project
         run: |
           cd export/release/ios
+
           PROJECT=$(find . -maxdepth 1 -name "*.xcodeproj" | head -n 1)
 
           if [ -z "$PROJECT" ]; then
@@ -226,7 +436,16 @@ jobs:
             exit 1
           fi
 
-          xcodebuild -project "$PROJECT" -configuration Release -sdk iphoneos -arch arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild \
+            -project "$PROJECT" \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
 
           echo "::notice title=hxcpp cache (after build)::$(du -sh ~/.hxcpp_cache | cut -f1)"
 
@@ -242,14 +461,20 @@ jobs:
 
           mkdir -p ipa/Payload
           cp -R "$APP" ipa/Payload/
-          cd ipa && zip -qry ../PsychEngine.ipa Payload
 
-      - name: Upload artifact
+          cd ipa
+          zip -qry ../PsychEngine.ipa Payload
+
+      - name: Upload iOS artifact
         uses: actions/upload-artifact@v4.3.4
         with:
           name: iOSBuild
           path: PsychEngine.ipa
           if-no-files-found: error
+
+  # ==========================================
+  # WINDOWS
+  # ==========================================
 
   buildWindows:
     runs-on: windows-latest
@@ -320,8 +545,6 @@ jobs:
             exit 1
           }
 
-          Write-Host "Executable found: $($Exe.FullName)"
-
           Compress-Archive `
             -Path "$BuildDir/*" `
             -DestinationPath "ShadowCrystalEngine-Windows-x64.zip" `
@@ -334,13 +557,21 @@ jobs:
           path: ShadowCrystalEngine-Windows-x64.zip
           if-no-files-found: error
 
+  # ==========================================
+  # PUBLICACIÓN EN GITHUB RELEASES
+  # ==========================================
+
   publicar:
     needs: [buildAndroid, buildiOS, buildWindows]
+
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+
     runs-on: ubuntu-latest
     timeout-minutes: 70
+
     permissions:
       contents: write
+
     steps:
       - name: Preguntar en Discord
         id: discord
@@ -356,14 +587,19 @@ jobs:
 
           def api(url, data=None):
               body = None
+
               if isinstance(data, str):
                   data = {"content": data}
+
               if data:
                   body = json.dumps(data).encode()
+
               request = urllib.request.Request(url, body, {
                   "Authorization": "Bot " + os.environ["TOKEN"].strip(),
                   "Content-Type": "application/json",
-                  "User-Agent": "DiscordBot (https://github.com, 1.0)"})
+                  "User-Agent": "DiscordBot (https://github.com, 1.0)"
+              })
+
               for attempt in range(5):
                   try:
                       with urllib.request.urlopen(request, timeout=30) as response:
@@ -373,7 +609,9 @@ jobs:
                           raise
                   except urllib.error.URLError:
                       pass
+
                   time.sleep(10)
+
               sys.exit("Discord no responde")
 
           def answer(value):
@@ -382,47 +620,84 @@ jobs:
 
           def find_user():
               name = os.environ["USERNAME"]
+
               for guild in api(f"{API}/users/@me/guilds"):
-                  for member in api(f"{API}/guilds/{guild['id']}/members/search?query={name}&limit=10"):
+                  members = api(
+                      f"{API}/guilds/{guild['id']}/members/search?query={name}&limit=10"
+                  )
+
+                  for member in members:
                       if member["user"]["username"] == name:
                           return member["user"]["id"]
+
               sys.exit("El bot no comparte ningún servidor con " + name)
 
           user = find_user()
-          dm = api(f"{API}/users/@me/channels", {"recipient_id": user})["id"]
+
+          dm = api(
+              f"{API}/users/@me/channels",
+              {"recipient_id": user}
+          )["id"]
+
           base = f"{API}/channels/{dm}/messages"
 
-          last = api(base, f"Builds listas (Android, iOS y Windows). ¿Las publico en Releases? Responde **si** o **no** (tienes 1 hora).\n{os.environ['RUN_URL']}")["id"]
+          last = api(
+              base,
+              f"Builds listas (Android, iOS y Windows). ¿Las publico en Releases? Responde **si** o **no** (tienes 1 hora).\n{os.environ['RUN_URL']}"
+          )["id"]
+
           end = time.time() + 3600
+
           while time.time() < end:
               time.sleep(10)
+
               for message in reversed(api(f"{base}?after={last}&limit=100")):
                   last = message["id"]
+
                   if message["author"]["id"] != user:
                       continue
+
                   words = message["content"].replace(",", " ").split()
-                  words = [w.lower().strip(".!¡") for w in words if not w.startswith("<@")]
+
+                  words = [
+                      w.lower().strip(".!¡")
+                      for w in words
+                      if not w.startswith("<@")
+                  ]
+
                   if words in (["si"], ["sí"]):
                       answer("si")
                       api(base, "Publicando...")
                       sys.exit()
+
                   if words == ["no"]:
                       answer("no")
                       api(base, "Vale, no se publica.")
                       sys.exit()
+
           api(base, "Se acabó el tiempo, no se publica.")
           answer("no")
           PY
+
           python3 ask.py
+
       - uses: actions/download-artifact@v4
         if: steps.discord.outputs.publicar == 'si'
         with:
           path: builds
-      - name: Publicar en releases
+
+      - name: Publicar en Releases
         if: steps.discord.outputs.publicar == 'si'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --target "$GITHUB_SHA" --title "Shadow Crystal Engine" --notes "Última compilación"
-          find builds -type f \( -name '*.apk' -o -name '*.ipa' -o -name '*.zip' \) -exec gh release upload latest {} --clobber \;
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest \
+              --target "$GITHUB_SHA" \
+              --title "Shadow Crystal Engine" \
+              --notes "Última compilación"
+
+          find builds -type f \
+            \( -name '*.apk' -o -name '*.ipa' -o -name '*.zip' \) \
+            -exec gh release upload latest {} --clobber \;
