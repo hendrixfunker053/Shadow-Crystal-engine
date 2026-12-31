@@ -57,7 +57,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++ libx11-dev libxi-dev libxext-dev libxinerama-dev libxrandr-dev \
-            libgl-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev
+            libgl-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev \
+            libwayland-bin libwayland-dev wayland-protocols libxkbcommon-dev libdecor-0-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev libdbus-1-dev libudev-dev \
+            libibus-1.0-dev libpipewire-0.3-dev libxcursor-dev libxfixes-dev libxss-dev libxtst-dev
 
       - name: Compilar lime para Android
         run: |
