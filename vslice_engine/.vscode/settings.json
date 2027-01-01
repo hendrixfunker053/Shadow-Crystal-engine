@@ -1,8 +1,21 @@
 {
+  // General formatting
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": false,
+  "files.trimTrailingWhitespace": true,
+  "editor.detectIndentation": true,
+  "editor.insertSpaces": true,
+  "editor.tabSize": 2,
+  "prettier.tabWidth": 2,
+
+  // Language-specific formatting
   "[haxe]": {
     "editor.formatOnSave": true,
     "editor.formatOnPaste": true,
-    "editor.codeActionsOnSave": { "source.organizeImports": "never" },
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "never"
+    },
     "editor.defaultFormatter": "nadako.vshaxe",
     "editor.tabSize": 2
   },
@@ -16,7 +29,8 @@
     "editor.formatOnPaste": true,
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
-  // XML Formatting
+
+  // XML formatting
   "xml.format.enabled": true,
   "xml.format.legacy": false,
   "xml.format.emptyElements": "collapse",
@@ -47,19 +61,7 @@
   "xml.format.maxLineWidth": 0,
   "xml.format.grammarAwareFormatting": true,
 
-  // General formatting
-  "files.insertFinalNewline": true,
-  "files.trimFinalNewlines": false,
-  "files.trimTrailingWhitespace": true,
-  "editor.detectIndentation": true,
-  "editor.insertSpaces": true,
-  "editor.tabSize": 2,
-  "prettier.tabWidth": 2,
-  "files.eol": "\n",
-  "haxe.displayPort": "auto",
-  "haxe.enableCompilationServer": true,
-  "haxe.enableServerView": true,
-  "haxe.displayServer": { "arguments": ["-v"] },
+  // File associations and schemas
   "files.associations": {
     "*.hxp": "haxe",
     "*.hscript": "haxe",
@@ -67,12 +69,25 @@
     "*.hxs": "haxe",
     "*.hxc": "haxe"
   },
-  "projectManager.git.baseFolders": ["./"],
+  "json.schemas": [
+    { "fileMatch": ["/hmm.json"], "url": "./.vscode/schema/hmm.json" }
+  ],
+
+  // Haxe
+  "haxe.displayPort": "auto",
+  "haxe.displayServer": { "arguments": ["-v"] },
+  "haxe.enableCompilationServer": true,
+  "haxe.enableServerView": true,
+  "haxe.exclude": ["polymod"],
+  "haxe.importsSortOrder": "all-alphabetical",
+
+  // Haxe Checkstyle
   "haxecheckstyle.sourceFolders": ["src", "source"],
   "haxecheckstyle.externalSourceRoots": [],
   "haxecheckstyle.configurationFile": "checkstyle.json",
   "haxecheckstyle.codeSimilarityBufferSize": 100,
-  "lime.projectFile": "project.hxp",
+
+  // Lime
   "lime.targets": [
     { "name": "windows", "enabled": true, "label": "Windows" },
     { "name": "mac", "enabled": true, "label": "macOS" },
@@ -167,12 +182,33 @@
       "args": ["-debug", "-DUNLOCK_EVERYTHING"]
     },
     {
+      "label": "Debug (Verbose Asset Cache)",
+      "args": ["-debug", "-DVERBOSE_ASSET_CACHE"]
+    },
+    {
+      "label": "Debug (Tracy + Unlock Everything)",
+      "args": [
+        "-debug",
+        "-DFEATURE_DEBUG_TRACY",
+        "-DUNLOCK_EVERYTHING",
+        "-DFEATURE_DEBUG_FUNCTIONS"
+      ]
+    },
+    {
       "label": "Debug (Tracy)",
       "args": ["-debug", "-DFEATURE_DEBUG_TRACY", "-DFEATURE_DEBUG_FUNCTIONS"]
     },
     {
+      "label": "Release (Tracy)",
+      "args": ["-debug", "-DFEATURE_DEBUG_TRACY", "-DGITHUB_BUILD"]
+    },
+    {
       "label": "Debug (Straight to Chart Editor)",
       "args": ["-debug", "-DCHARTING", "-DFEATURE_DEBUG_FUNCTIONS"]
+    },
+    {
+      "label": "Debug (Straight to Camera Editor)",
+      "args": ["-debug", "-DEYESOFGOD", "-DFEATURE_DEBUG_FUNCTIONS"]
     },
     { "label": "Release", "args": ["-release"] },
     {
@@ -180,16 +216,7 @@
       "args": ["-release", "-DGITHUB_BUILD"]
     }
   ],
-  "cmake.configureOnOpen": false,
-  "coverage-gutters.coverageFileNames": [
-    "lcov.info",
-    "cov.xml",
-    "coverage.xml",
-    "jacoco.xml",
-    "coverage.cobertura.xml"
-  ],
-  "vscord.app.privacyMode.enable": true,
-  "json.schemas": [
-    { "fileMatch": ["/hmm.json"], "url": "./.vscode/schema/hmm.json" }
-  ]
+
+  // Extensions
+  "vscord.app.privacyMode.enable": true
 }

@@ -6,6 +6,7 @@ import haxe.io.Path;
  * Utilties for interpreting command line arguments.
  */
 @:nullSafety
+@:noPatch
 class CLIUtil
 {
   /**
@@ -75,7 +76,7 @@ class CLIUtil
           case '--chart':
             if (args.length == 0)
             {
-              trace('No chart path provided.');
+              trace('No chart path provided for Chart Editor.');
               printUsage();
             }
             else
@@ -83,21 +84,21 @@ class CLIUtil
               result.chart.shouldLoadChart = true;
               result.chart.chartPath = args.shift();
             }
-          case '--stage':
+          case '--camera':
             if (args.length == 0)
             {
-              trace('No stage path provided.');
+              trace('No chart path provided for Camera Editor.');
               printUsage();
             }
             else
             {
-              result.stage.shouldLoadStage = true;
-              result.stage.stagePath = args.shift();
+              result.camera.shouldLoadChart = true;
+              result.camera.chartPath = args.shift();
             }
           case '--song':
             if (args.length == 0)
             {
-              trace('No chart path provided.');
+              trace('No chart path provided for playback.');
               printUsage();
             }
             else
@@ -111,15 +112,13 @@ class CLIUtil
       {
         // Make an attempt to interpret the argument.
 
-        if (arg.endsWith(Constants.EXT_CHART))
+        if (arg.toLowerCase().startsWith('${Constants.ONE_CLICK_SCHEME}:'))
         {
-          result.chart.shouldLoadChart = true;
-          result.chart.chartPath = arg;
+          result.oneClickUrl = arg;
         }
-        else if (arg.endsWith(Constants.EXT_STAGE))
+        else if (funkin.util.file.FunkinFileType.fromPath(arg) != null)
         {
-          result.stage.shouldLoadStage = true;
-          result.stage.stagePath = arg;
+          result.openFilePath = arg;
         }
         else
         {
@@ -134,21 +133,23 @@ class CLIUtil
 
   static function printUsage():Void
   {
-    trace('Usage: Funkin.exe [--chart <chart>] [--stage <stage>] [--song <song>] [--help] [--version]');
+    trace('Usage: Funkin.exe [--chart <chart>] [--camera <chart>] [--song <song>] [--help] [--version]');
   }
 
   static function buildDefaultParams():CLIParams
   {
     return {
       args: [],
+      oneClickUrl: null,
+      openFilePath: null,
 
       chart: {
         shouldLoadChart: false,
         chartPath: null
       },
-      stage: {
-        shouldLoadStage: false,
-        stagePath: null
+      camera: {
+        shouldLoadChart: false,
+        chartPath: null
       },
       song: {
         shouldLoadSong: false,
@@ -183,8 +184,15 @@ class CLIUtil
 typedef CLIParams =
 {
   var args:Array<String>;
+
+  /**
+   * A `funkin:` link the shell handed us, if the game was launched by a one-click install.
+   */
+  var oneClickUrl:Null<String>;
+
+  var openFilePath:Null<String>;
   var chart:CLIChartParams;
-  var stage:CLIStageParams;
+  var camera:CLIChartParams;
   var song:CLISongParams;
 }
 
@@ -192,12 +200,6 @@ typedef CLIChartParams =
 {
   var shouldLoadChart:Bool;
   var chartPath:Null<String>;
-};
-
-typedef CLIStageParams =
-{
-  var shouldLoadStage:Bool;
-  var stagePath:Null<String>;
 };
 
 typedef CLISongParams =

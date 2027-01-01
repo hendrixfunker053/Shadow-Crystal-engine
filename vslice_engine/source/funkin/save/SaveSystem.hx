@@ -7,6 +7,7 @@ import flixel.util.FlxSave;
 /**
  * A bit more of the backend and nitty gritty of FNF's save system
  */
+@:access(funkin.save.Save)
 class SaveSystem
 {
   public function new():Void
@@ -32,7 +33,11 @@ class SaveSystem
     var backupSlot:Int = Save.system.archiveBadSaveData(FlxG.save.data);
 
     FlxG.save.erase();
-    return new Save();
+    FlxG.save.bind(Constants.SAVE_NAME + slot, Constants.SAVE_PATH);
+
+    var gameSave:Save = new Save();
+    FlxG.save.mergeData(gameSave.data, true);
+    return gameSave;
   }
 
   public function fetchLegacySaveData():Option<RawSaveData_v1_0_0>
@@ -65,19 +70,23 @@ class SaveSystem
     trace('[SAVE] Finding slot to write data to (starting with ${slot})...');
 
     var targetSaveData:FlxSave = new FlxSave();
-    targetSaveData.bind(Constants.SAVE_NAME + slot, Constants.SAVE_PATH);
-    while (!targetSaveData.isEmpty())
+    while (hasSaveDataAtSlot(slot))
     {
       // Keep trying to bind to slots until we find an empty slot.
       trace('[SAVE] Slot ${slot} is taken, continuing...');
       slot++;
-      targetSaveData.bind(Constants.SAVE_NAME + slot, Constants.SAVE_PATH);
     }
+    targetSaveData.bind(Constants.SAVE_NAME + slot, Constants.SAVE_PATH);
 
     trace('[SAVE] Writing data to slot ${slot}...');
     targetSaveData.mergeData(data, true);
 
     trace('[SAVE] Data written to slot ${slot}!');
     return slot;
+  }
+
+  function hasSaveDataAtSlot(slot:Int):Bool
+  {
+    return flixel.util.FlxSave.exists(Constants.SAVE_NAME + slot, Constants.SAVE_PATH);
   }
 }

@@ -1,13 +1,15 @@
 package funkin.util.plugins;
 
-import funkin.ui.ScriptedMusicBeatState;
-import flixel.FlxG;
+import flixel.util.typeLimit.NextState;
 import flixel.FlxBasic;
+import flixel.FlxG;
+import flixel.FlxState;
+import flixel.FlxSubState;
+import flixel.addons.transition.FlxTransitionableState;
+import funkin.ui.transition.preload.hotreload.HotReloadState;
+import funkin.ui.transition.preload.hotreload.HotReloadState.HotReloadStateParams;
 import funkin.ui.MusicBeatState;
 import funkin.ui.MusicBeatSubState;
-#if android
-import funkin.external.android.CallbackUtil;
-#end
 
 /**
  * A plugin which adds functionality to press `F5` to reload all game assets, then reload the current state.
@@ -16,87 +18,131 @@ import funkin.external.android.CallbackUtil;
 @:nullSafety
 class ReloadAssetsDebugPlugin extends FlxBasic
 {
-  public function new()
-  {
-    super();
-
-    #if android
-    CallbackUtil.onActivityResult.add(onActivityResult);
-    #end
-  }
+  public static var hotReloadInProgress:Bool = false;
 
   public static function initialize():Void
   {
     FlxG.plugins.addPlugin(new ReloadAssetsDebugPlugin());
+
+    funkin.ui.transition.preload.hotreload.HotReloadTracker.captureBaseline();
   }
 
   override public function update(elapsed:Float):Void
   {
     super.update(elapsed);
 
-    #if html5
-    if (FlxG.keys.justPressed.FIVE && FlxG.keys.pressed.SHIFT)
-    #else
-    if (FlxG.keys.justPressed.F5)
-    #end
+    if (!hotReloadInProgress)
     {
-      reload();
-    }
-  }
-
-  override public function destroy():Void
-  {
-    super.destroy();
-
-    #if android
-    if (CallbackUtil.onActivityResult.has(onActivityResult))
-    {
-      CallbackUtil.onActivityResult.remove(onActivityResult);
-    }
-    #end
-  }
-
-  var path:String = '';
-
-  @:noCompletion
-  function reload():Void
-  {
-    var state:Dynamic = FlxG.state;
-    var isScripted:Bool = state is ScriptedMusicBeatState;
-    if (isScripted)
-    {
-      var s:ScriptedMusicBeatState = cast FlxG.state;
-      @:privateAccess
-      path = s._asc.fullyQualifiedName;
-      trace('Current scripted state path: ' + path);
-    }
-
-    if ((state is MusicBeatState || state is MusicBeatSubState) && !isScripted) state.reloadAssets();
-    else
-    {
-      funkin.modding.PolymodHandler.forceReloadAssets();
-
-      trace('Reloaded assets, checking for scripted state. Scripted: ' + isScripted + ', Path: ' + path);
-      if (isScripted)
+      #if html5
+      if (FlxG.keys.justPressed.FIVE && FlxG.keys.pressed.SHIFT)
+      #else
+      if (FlxG.keys.justPressed.F5)
+      #end
       {
-        trace('Reloading scripted state: ' + path);
-        var state:Dynamic = ScriptedMusicBeatState.scriptInit(path);
-        FlxG.switchState(state);
+        reload(FlxG.keys.pressed.CONTROL, #if html5 false #else !FlxG.keys.pressed.SHIFT #end);
       }
 
-      // Create a new instance of the current state, so old data is cleared.
-      if (!isScripted) FlxG.resetState();
+      #if html5
+      if (FlxG.keys.justPressed.SEVEN && FlxG.keys.pressed.SHIFT)
+      #else
+      if (FlxG.keys.justPressed.F7)
+      #end
+      {
+        funkin.assets.FunkinAssetCache.instance.debug_listCachedAssets();
+      }
     }
   }
 
-  #if android
   @:noCompletion
-  function onActivityResult(requestCode:Int, resultCode:Int):Void
+  function reload(scriptOnly:Bool, incremental:Bool):Void
   {
-    if (requestCode == CallbackUtil.DATA_FOLDER_CLOSED)
+    hotReloadInProgress = true;
+    FlxTransitionableState.skipNextTransIn = true;
+
+    var state:Dynamic = cast FlxG.state;
+    var isScripted:Bool = state._asc != null;
+
+    var hotReloadParams:HotReloadStateParams = {};
+    if (isScripted)
     {
-      reload();
+      @:privateAccess
+      var path:String = state._asc?.fullyQualifiedName ?? '';
+      var constructorArgs:Array<Dynamic> = state._asc?.getConstructorArgs() ?? [];
+
+      trace('Hot-reloading scripted state: ' + path);
+
+      if (Std.isOfType(state, MusicBeatState) || Std.isOfType(state, MusicBeatSubState))
+      {
+        state.onPreHotReload();
+
+        hotReloadParams = state.getHotReloadParams();
+      }
+      else
+      {
+        var newState:Null<FlxState> = null;
+
+        // Just load the scripted FlxState instead.
+        var scriptedNextState:NextState = () ->
+        {
+          if (Std.isOfType(state, FlxState))
+          {
+            newState = FlxState.scriptInit(path, ...constructorArgs);
+          }
+          else if (Std.isOfType(state, FlxSubState))
+          {
+            newState = FlxSubState.scriptInit(path, ...constructorArgs);
+          }
+          if (newState == null) return new funkin.ui.mainmenu.MainMenuState();
+          return newState;
+        }
+
+        hotReloadParams = {
+          targetState: scriptedNextState
+        }
+      }
+      hotReloadParams.scriptOnly = scriptOnly;
+      hotReloadParams.incremental = incremental;
+      // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
+      FlxG.switchState(() -> new HotReloadState(hotReloadParams));
+    }
+    else
+    {
+      @:nullSafety(Off)
+      var clsName:Null<String> = Type.getClassName(Type.getClass(state));
+      if (clsName != null && funkin.modding.CppiaScripts.exists(clsName))
+      {
+        trace('Hot-reloading compiled state: ' + clsName);
+        if (Std.isOfType(state, MusicBeatState) || Std.isOfType(state, MusicBeatSubState)) state.onPreHotReload();
+        hotReloadParams = {
+          targetState: () ->
+          {
+            var newState:Null<FlxState> = funkin.modding.CppiaScripts.exists(clsName) ? cast funkin.modding.CppiaScripts.create(clsName) : null;
+            if (newState == null) return new funkin.ui.mainmenu.MainMenuState();
+            return newState;
+          }
+        };
+        hotReloadParams.scriptOnly = scriptOnly;
+        hotReloadParams.incremental = incremental;
+        // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
+        FlxG.switchState(() -> new HotReloadState(hotReloadParams));
+        return;
+      }
+      // Fallback to using default params.
+      hotReloadParams = {
+        targetState: state._constructor
+      };
+
+      if (Std.isOfType(state, MusicBeatState) || Std.isOfType(state, MusicBeatSubState))
+      {
+        state.onPreHotReload();
+
+        // Fetch the custom hot reload params for this state.
+        hotReloadParams = state.getHotReloadParams();
+      }
+      hotReloadParams.scriptOnly = scriptOnly;
+      hotReloadParams.incremental = incremental;
+      // Directly switch to HotReloadState; we don't need Transition since HotReloadState handles asset loading.
+      FlxG.switchState(() -> new HotReloadState(hotReloadParams));
     }
   }
-  #end
 }

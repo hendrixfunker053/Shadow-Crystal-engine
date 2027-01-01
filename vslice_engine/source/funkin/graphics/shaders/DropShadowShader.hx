@@ -86,6 +86,12 @@ class DropShadowShader extends FlxShader
   public var attachedSprite(default, set):FunkinSprite;
 
   /**
+   * The antialiasing amount.
+   */
+  @:deprecated("Not functional with the rewrite, only here for compatibility")
+  public var antialiasAmt:Float = 0.0;
+
+  /**
    * The hue component of the Adjust Color part of the shader.
    */
   public var baseHue(default, set):Float;
@@ -370,9 +376,9 @@ class DropShadowShader extends FlxShader
 
       vec3 applyHSBCEffect(vec3 color)
       {
-        vec3 bh = (brightness + color) * hueMatrix;
+        vec3 bh = mul((brightness + color), hueMatrix);
         vec3 c = (bh - 0.25) * contrast + 0.25;
-        vec3 s = c * saturationMatrix;
+        vec3 s = mul(c, saturationMatrix);
 
         return s;
       }

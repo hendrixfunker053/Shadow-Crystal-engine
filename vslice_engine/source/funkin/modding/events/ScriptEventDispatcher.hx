@@ -2,6 +2,7 @@ package funkin.modding.events;
 
 import funkin.modding.IScriptedClass.IPlayStateScriptedClass;
 import funkin.modding.IScriptedClass;
+import funkin.modding.ScriptGuard;
 import funkin.modding.module.Module;
 
 /**
@@ -10,6 +11,36 @@ import funkin.modding.module.Module;
 @:nullSafety
 class ScriptEventDispatcher
 {
+  static final ADDED_EVENTS:Array<ScriptEventType> = [ScriptEventType.ADDED];
+  static final DIALOGUE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.DIALOGUE_TYPING_COMPLETE,
+    ScriptEventType.DIALOGUE_TYPING,
+    ScriptEventType.DIALOGUE_LINE,
+    ScriptEventType.DIALOGUE_COMPLETE_LINE
+  ];
+  static final CUTSCENE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.CUTSCENE_START,
+    ScriptEventType.CUTSCENE_NEXT,
+    ScriptEventType.CUTSCENE_SKIP,
+    ScriptEventType.CUTSCENE_PAUSE,
+    ScriptEventType.CUTSCENE_RESUME,
+    ScriptEventType.CUTSCENE_RESTART,
+    ScriptEventType.CUTSCENE_END
+  ];
+  static final CUTSCENE_QUEUE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.CUTSCENE_QUEUE_START,
+    ScriptEventType.CUTSCENE_QUEUE_CYCLE,
+    ScriptEventType.CUTSCENE_QUEUE_END
+  ];
+  static final NOTE_EVENTS:Array<ScriptEventType> = [
+    ScriptEventType.NOTE_INCOMING,
+    ScriptEventType.NOTE_HIT,
+    ScriptEventType.NOTE_MISS,
+    ScriptEventType.NOTE_HOLD_DROP,
+    ScriptEventType.NOTE_HOLD_HIT
+  ];
+  static final RHYTHM_EVENTS:Array<ScriptEventType> = [ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT];
+
   /**
    * Invoke the given event hook on the given scripted class.
    * @param target The target class to call script hooks on.
@@ -18,7 +49,25 @@ class ScriptEventDispatcher
   public static function callEvent(target:Null<IScriptedClass>, event:ScriptEvent):Void
   {
     if (target == null || event == null) return;
+    if (ScriptGuard.brokenCount > 0 && ScriptGuard.isBroken(target)) return;
 
+    try
+    {
+      dispatch(target, event);
+    }
+    catch (e:UnhandledEventError)
+    {
+      // Not a script problem, the dispatcher is missing a case.
+      throw 'No corresponding function called for dispatched event type: ${e.type}';
+    }
+    catch (e:Dynamic)
+    {
+      ScriptGuard.handle(e, 'the ${event.type} event', target);
+    }
+  }
+
+  static function dispatch(target:IScriptedClass, event:ScriptEvent):Void
+  {
     target.onScriptEvent(event);
 
     // If one target says to stop propagation, stop.
@@ -63,7 +112,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([ScriptEventType.ADDED].contains(event.type)) return;
+      if (ADDED_EVENTS.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IDialogueScriptedClass))
@@ -71,8 +120,11 @@ class ScriptEventDispatcher
       var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
       switch (event.type)
       {
-        case DIALOGUE_START:
-          t.onDialogueStart(cast event);
+        case DIALOGUE_TYPING_COMPLETE:
+          t.onDialogueTypingComplete(cast event);
+          return;
+        case DIALOGUE_TYPING:
+          t.onDialogueTyping(cast event);
           return;
         case DIALOGUE_LINE:
           t.onDialogueLine(cast event);
@@ -80,11 +132,43 @@ class ScriptEventDispatcher
         case DIALOGUE_COMPLETE_LINE:
           t.onDialogueCompleteLine(cast event);
           return;
-        case DIALOGUE_SKIP:
-          t.onDialogueSkip(cast event);
+        default: // Continue;
+      }
+    }
+    else
+    {
+      // If the target doesn't support the event, stop trying to dispatch.
+      if (DIALOGUE_EVENTS.contains(event.type))
+      {
+        return;
+      }
+    }
+
+    if (Std.isOfType(target, ICutsceneScriptedClass))
+    {
+      var t:ICutsceneScriptedClass = cast(target, ICutsceneScriptedClass);
+      switch (event.type)
+      {
+        case CUTSCENE_START:
+          t.onCutsceneStart(cast event);
           return;
-        case DIALOGUE_END:
-          t.onDialogueEnd(cast event);
+        case CUTSCENE_NEXT:
+          t.onCutsceneNext(cast event);
+          return;
+        case CUTSCENE_PAUSE:
+          t.onCutscenePause(cast event);
+          return;
+        case CUTSCENE_RESUME:
+          t.onCutsceneResume(cast event);
+          return;
+        case CUTSCENE_SKIP:
+          t.onCutsceneSkip(cast event);
+          return;
+        case CUTSCENE_RESTART:
+          t.onCutsceneRestart(cast event);
+          return;
+        case CUTSCENE_END:
+          t.onCutsceneEnd(cast event);
           return;
         default: // Continue;
       }
@@ -92,13 +176,36 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([
-        ScriptEventType.DIALOGUE_START,
-        ScriptEventType.DIALOGUE_LINE,
-        ScriptEventType.DIALOGUE_COMPLETE_LINE,
-        ScriptEventType.DIALOGUE_SKIP,
-        ScriptEventType.DIALOGUE_END
-      ].contains(event.type)) return;
+      if (CUTSCENE_EVENTS.contains(event.type))
+      {
+        return;
+      }
+    }
+
+    if (Std.isOfType(target, ICutsceneQueueScriptedClass))
+    {
+      var t:ICutsceneQueueScriptedClass = cast(target, ICutsceneQueueScriptedClass);
+      switch (event.type)
+      {
+        case CUTSCENE_QUEUE_START:
+          t.onCutsceneQueueStart(cast event);
+          return;
+        case CUTSCENE_QUEUE_CYCLE:
+          t.onCutsceneQueueCycled(cast event);
+          return;
+        case CUTSCENE_QUEUE_END:
+          t.onCutsceneQueueEnd(cast event);
+          return;
+        default: // Continue;
+      }
+    }
+    else
+    {
+      // If the target doesn't support the event, stop trying to dispatch.
+      if (CUTSCENE_QUEUE_EVENTS.contains(event.type))
+      {
+        return;
+      }
     }
 
     if (Std.isOfType(target, INoteScriptedClass))
@@ -115,6 +222,9 @@ class ScriptEventDispatcher
         case NOTE_MISS:
           t.onNoteMiss(cast event);
           return;
+        case NOTE_HOLD_HIT:
+          t.onNoteHoldHit(cast event);
+          return;
         case NOTE_HOLD_DROP:
           t.onNoteHoldDrop(cast event);
           return;
@@ -124,7 +234,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS, ScriptEventType.NOTE_HOLD_DROP].contains(event.type)) return;
+      if (NOTE_EVENTS.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IBPMSyncedScriptedClass))
@@ -144,7 +254,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT].contains(event.type)) return;
+      if (RHYTHM_EVENTS.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IPlayStateScriptedClass))
@@ -176,6 +286,9 @@ class ScriptEventDispatcher
         case SONG_EVENT:
           t.onSongEvent(cast event);
           return;
+        case CUSTOM_EVENT:
+          t.onCustomEvent(cast event);
+          return;
         case COUNTDOWN_START:
           t.onCountdownStart(cast event);
           return;
@@ -203,11 +316,15 @@ class ScriptEventDispatcher
         ScriptEventType.PAUSE,
         ScriptEventType.RESUME,
         ScriptEventType.SONG_EVENT,
+        ScriptEventType.CUSTOM_EVENT,
         ScriptEventType.COUNTDOWN_START,
         ScriptEventType.COUNTDOWN_STEP,
         ScriptEventType.COUNTDOWN_END,
         ScriptEventType.SONG_LOADED
-      ].contains(event.type)) return;
+      ].contains(event.type))
+      {
+        return;
+      }
     }
 
     if (Std.isOfType(target, IStateChangingScriptedClass))
@@ -254,7 +371,10 @@ class ScriptEventDispatcher
         ScriptEventType.SUBSTATE_CLOSE_END,
         ScriptEventType.FOCUS_LOST,
         ScriptEventType.FOCUS_GAINED
-      ].contains(event.type)) return;
+      ].contains(event.type))
+      {
+        return;
+      }
     }
 
     if (Std.isOfType(target, IFreeplayScriptedClass))
@@ -280,6 +400,15 @@ class ScriptEventDispatcher
         case FREEPLAY_CLOSE:
           t.onFreeplayClose(cast event);
           return;
+        case FREEPLAY_NEW_RANK:
+          t.onCapsuleNewRank(cast event);
+          return;
+        case FREEPLAY_RANK_SLAM:
+          t.onRankSlam(cast event);
+          return;
+        case FREEPLAY_CAPSULE_SLAM:
+          t.onCapsuleSlam(cast event);
+          return;
         default: // Continue;
       }
     }
@@ -292,8 +421,14 @@ class ScriptEventDispatcher
         ScriptEventType.SONG_SELECTED,
         ScriptEventType.FREEPLAY_INTRO,
         ScriptEventType.FREEPLAY_OUTRO,
-        ScriptEventType.FREEPLAY_CLOSE
-      ].contains(event.type)) return;
+        ScriptEventType.FREEPLAY_CLOSE,
+        ScriptEventType.FREEPLAY_NEW_RANK,
+        ScriptEventType.FREEPLAY_RANK_SLAM,
+        ScriptEventType.FREEPLAY_CAPSULE_SLAM
+      ].contains(event.type))
+      {
+        return;
+      }
     }
 
     if (Std.isOfType(target, ICharacterSelectScriptedClass))
@@ -320,15 +455,25 @@ class ScriptEventDispatcher
         ScriptEventType.CHARACTER_SELECTED,
         ScriptEventType.CHARACTER_DESELECTED,
         ScriptEventType.CHARACTER_CONFIRMED
-      ].contains(event.type)) return;
+      ].contains(event.type))
+      {
+        return;
+      }
     }
 
     // If we reach this line, it means a script event was dispatched while not being properly handled.
     // Throw an error so we know to add additional fallbacks.
-    throw 'No corresponding function called for dispatched event type: ${event.type}';
+    throw new UnhandledEventError(event.type);
   }
 
-  public static function callEventOnAllTargets(targets:Iterator<IScriptedClass>, event:ScriptEvent):Void
+  /**
+   * Invoke the given event hook on all given scripted classes.
+   *
+   * @param targets The target classes to call script hooks on.
+   * @param event The event, which determines the script hook to call and provides parameters for it.
+   */
+  public static function callEventOnAllTargets(targets:Iterator<IScriptedClass>,
+    event:ScriptEvent):Void
   {
     if (targets == null || event == null) return;
 
@@ -351,5 +496,18 @@ class ScriptEventDispatcher
         return;
       }
     }
+  }
+}
+
+/**
+ * Thrown when the dispatcher has no case for an event, which is a bug in the game and not in a script.
+ */
+private class UnhandledEventError
+{
+  public final type:ScriptEventType;
+
+  public function new(type:ScriptEventType)
+  {
+    this.type = type;
   }
 }

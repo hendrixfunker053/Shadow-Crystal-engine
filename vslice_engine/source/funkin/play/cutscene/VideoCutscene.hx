@@ -1,417 +1,192 @@
 package funkin.play.cutscene;
 
-import flixel.FlxSprite;
-import flixel.tweens.FlxEase;
-import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
-import flixel.util.FlxSignal;
-import funkin.play.PlayState;
-#if html5
-import funkin.graphics.video.FlxVideo;
-#end
+import funkin.play.cutscene.type.CutsceneType;
+import funkin.modding.events.ScriptEvent;
+import funkin.graphics.FunkinSprite;
+import funkin.graphics.video.platform.IPlatformVideo;
 #if hxvlc
-import funkin.graphics.video.FunkinVideoSprite;
+import funkin.graphics.video.platform.VLCVideo;
 #end
 
 /**
- * Assumes you are in the PlayState.
+ * TODO: Video chains.
+ * TODO: Move the fake cutouts into the vid.
+ * TODO: Finish this out! too rough! Right now its a bit of a half implementation :( -Moon
  */
-class VideoCutscene
+class VideoCutscene extends Cutscene
 {
-  #if hxvlc
-  @:noCompletion
-  static final DEFAULT_LANGUAGE:String = 'English';
-  #end
-  static var blackScreen:FlxSprite;
-  static var cutsceneType:CutsceneType;
-  #if html5
-  static var vid:FlxVideo;
-  #end
-  #if hxvlc
-  static var vid:FunkinVideoSprite;
-  #end
+  /**
+   * A map of resolved scripted classes by cutscene id.
+   */
+  public static var resolvedScriptedClasses:Map<String, Null<String>> = [];
 
   /**
-   * Called when the video is started.
+   * The actual video sprite.
    */
-  public static final onVideoStarted:FlxSignal = new FlxSignal();
+  public var video:IPlatformVideo;
 
   /**
-   * Called if the video is paused.
+   * Asset path of the video.
    */
-  public static final onVideoPaused:FlxSignal = new FlxSignal();
+  public var assetPath:AssetPath;
 
-  /**
-   * Called if the video is resumed.
-   */
-  public static final onVideoResumed:FlxSignal = new FlxSignal();
-
-  /**
-   * Called if the video is restarted. onVideoStarted is not called.
-   */
-  public static final onVideoRestarted:FlxSignal = new FlxSignal();
-
-  /**
-   * Called when the video is ended or skipped.
-   */
-  public static final onVideoEnded:FlxSignal = new FlxSignal();
-
-  /**
-   * Play a video cutscene.
-   * TODO: Currently this is hardcoded to start the countdown after the video is done.
-   * @param path The path to the video file. Use Paths.file(path) to get the correct path.
-   * @param cutseneType The type of cutscene to play, determines what the game does after. Defaults to `CutsceneType.STARTING`.
-   */
-  public static function play(filePath:String, ?cutsceneType:CutsceneType = STARTING):Void
+  public function new(id:String, assetPath:AssetPath)
   {
-    if (PlayState.instance == null) return;
+    super(id);
 
-    #if FEATURE_VIDEO_PLAYBACK
-    if (!openfl.Assets.exists(filePath))
+    #if NO_FEATURE_VIDEO_PLAYBACK
+    trace(' WARNING '.warning() + ' [CUTSCENE] Video playback is not enabled. Calling end cutscene instead.');
+
+    endCutscene();
+
+    return;
+    #end
+
+    if (assetPath == null)
     {
-      // Display a popup.
-      funkin.util.WindowUtil.showError('Error playing video', 'Video file does not exist: ${filePath}');
-      trace('Video file does not exist: ${filePath}');
+      throw 'Input is not a valid AssetPath, did you call Paths.video()?';
+
+      endCutscene();
 
       return;
     }
-    #end
 
-    // Trigger the cutscene. Don't play the song in the background.
-    PlayState.instance.isInCutscene = true;
-    PlayState.instance.camHUD.visible = false;
+    if (!assetPath.exists())
+    {
+      // Display a popup.
+      funkin.util.WindowUtil.showError('Error loading video', 'Video file does not exist: ${assetPath.toString()}');
+      trace('[CUTSCENE] Video file does not exist: ${assetPath.toString()}');
+
+      endCutscene();
+    }
+    else
+    {
+      trace('[CUTSCENE] Video file available for playback: ${assetPath.toString()}');
+    }
+
+    this.assetPath = assetPath;
+  }
+
+  override public function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
 
     // Display a black screen to hide the game while the video is playing.
-    blackScreen = new FlxSprite(-200, -200).makeGraphic(FlxG.width * 2, FlxG.height * 2, FlxColor.BLACK);
+    final blackScreen:FunkinSprite = new FunkinSprite(-200, -200).makeSolidColor(FlxG.width * 2, FlxG.height * 2, FlxColor.BLACK);
     blackScreen.scrollFactor.set(0, 0);
-    blackScreen.cameras = [PlayState.instance.camCutscene];
-    PlayState.instance.add(blackScreen);
+    add(blackScreen);
 
-    VideoCutscene.cutsceneType = cutsceneType;
+    #if hxvlc
+    final targetVideo = new VLCVideo();
+    #else
+    final targetVideo = null;
+    #end
 
-    #if mobile
-    if (cutsceneType == ENDING)
+    if (targetVideo == null)
     {
-      PlayState.instance.togglePauseButton();
+      throw 'Failed loading video cutscene! Ending it instead.';
+
+      endCutscene();
+
+      return;
     }
-    #end
 
-    #if NO_FEATURE_VIDEO_PLAYBACK
-    trace(" WARNING ".bold().bg_yellow() + " Video playback is not enabled. Calling video end callback instead.");
-    finishVideo();
-    #else
-    #if html5
-    playVideoHTML5(Paths.stripLibrary(filePath));
-    #elseif hxvlc
-    playVideoNative(filePath);
-    #else
-    throw "No video support for this platform!";
-    #end
-    #end
-  }
+    video = targetVideo;
 
-  public static function isPlaying():Bool
-  {
-    #if (html5 || hxvlc)
-    return vid != null;
-    #else
-    return false;
-    #end
-  }
+    var result:Bool = video.loadAsset(assetPath, endCutscene);
 
-  #if html5
-  static function playVideoHTML5(filePath:String):Void
-  {
-    // Video displays OVER the FlxState.
-    vid = new FlxVideo(filePath);
-
-    if (vid != null)
+    if (!result)
     {
-      vid.zIndex = 0;
+      throw 'Failed loading video cutscene! Ending it instead.';
 
-      vid.finishCallback = finishVideo.bind(0.5);
+      endCutscene();
 
-      vid.cameras = [PlayState.instance.camCutscene];
+      return;
+    }
 
-      PlayState.instance.add(vid);
+    add(targetVideo);
+  }
 
-      PlayState.instance.refresh();
+  override public function onCutsceneStart(event:CutsceneScriptEvent):Void
+  {
+    super.onCutsceneStart(event);
 
-      onVideoStarted.dispatch();
+    if (video == null)
+    {
+      throw 'Failed to play video custcene';
+
+      endCutscene();
+
+      return;
+    }
+
+    // On a restart, the base class calls startCutscene() for us; restart playback instead of starting it a second time.
+    if (restarting)
+    {
+      video.restartPlayback();
     }
     else
     {
-      trace('ALERT: Video is null! Could not play cutscene!');
+      video.startPlayback();
     }
   }
-  #end
 
-  #if hxvlc
-  static function playVideoNative(filePath:String):Void
+  override public function onCutscenePause(event:CutsceneScriptEvent):Void
   {
-    // Video displays OVER the FlxState.
-    vid = new FunkinVideoSprite(0, 0);
+    super.onCutscenePause(event);
 
-    if (vid != null)
+    if (video == null)
     {
-      vid.zIndex = 0;
+      throw 'Failed to pause video custcene';
 
-      vid.active = false;
+      endCutscene();
 
-      vid.bitmap.onFormatSetup.add(function():Void
-      {
-        if (vid.bitmap != null && vid.bitmap.bitmapData != null)
-        {
-          final scale:Float = Math.min(FlxG.width / vid.bitmap.bitmapData.width, FlxG.height / vid.bitmap.bitmapData.height);
-
-          vid.setGraphicSize(vid.bitmap.bitmapData.width * scale, vid.bitmap.bitmapData.height * scale);
-          vid.updateHitbox();
-          vid.screenCenter();
-        }
-      });
-
-      vid.bitmap.onEncounteredError.add(function(msg:String):Void
-      {
-        finishVideo(0.5);
-      });
-
-      vid.bitmap.onEndReached.add(finishVideo.bind(0.5));
-
-      vid.cameras = [PlayState.instance.camCutscene];
-
-      PlayState.instance.add(vid);
-
-      PlayState.instance.refresh();
-
-      final fileOptions:Array<String> = [];
-
-      #if FEATURE_VIDEO_SUBTITLES
-      if (Preferences.subtitles)
-      {
-        fileOptions.push(':sub-language=$DEFAULT_LANGUAGE');
-      }
-      else
-      {
-        fileOptions.push(':sub-language=none');
-      }
-
-      fileOptions.push(':audio-language=$DEFAULT_LANGUAGE');
-      #end
-
-      if (vid.load(filePath, fileOptions) && vid.play())
-      {
-        onVideoStarted.dispatch();
-      }
+      return;
     }
-    else
-    {
-      trace('ALERT: Video is null! Could not play cutscene!');
-    }
-  }
-  #end
 
-  public static function restartVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.restartVideo();
-      vid.resumeVideo();
-      onVideoRestarted.dispatch();
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.bitmap.time = 0;
-      vid.resume();
-      onVideoRestarted.dispatch();
-    }
-    #end
+    video.pausePlayback();
   }
 
-  public static function pauseVideo():Void
+  override public function onCutsceneResume(event:CutsceneScriptEvent):Void
   {
-    #if html5
-    if (vid != null)
-    {
-      vid.pauseVideo();
-      onVideoPaused.dispatch();
-    }
-    #end
+    super.onCutsceneResume(event);
 
-    #if hxvlc
-    if (vid != null)
+    if (video == null)
     {
-      vid.pause();
-      onVideoPaused.dispatch();
+      throw 'Failed to resume video custcene';
+
+      endCutscene();
+
+      return;
     }
-    #end
+
+    video.resumePlayback();
   }
 
-  public static function hideVideo():Void
+  override public function updateChildren():Void
   {
-    #if html5
-    if (vid != null)
+    for (child in children)
     {
-      vid.visible = false;
-      blackScreen.visible = false;
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.visible = false;
-      blackScreen.visible = false;
-    }
-    #end
-  }
-
-  public static function showVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.visible = true;
-      blackScreen.visible = false;
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.visible = true;
-      blackScreen.visible = false;
-    }
-    #end
-  }
-
-  public static function resumeVideo():Void
-  {
-    #if html5
-    if (vid != null)
-    {
-      vid.resumeVideo();
-      onVideoResumed.dispatch();
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.resume();
-      onVideoResumed.dispatch();
-    }
-    #end
-  }
-
-  /**
-   * Finish the active video cutscene. Done when the video is finished or when the player skips the cutscene.
-   * @param transitionTime The duration of the transition to the next state. Defaults to 0.5 seconds (this time is always used when cancelling the video).
-   * @param finishCutscene The callback to call when the transition is finished.
-   */
-  public static function finishVideo(?transitionTime:Float = 0.5):Void
-  {
-    trace('ALERT: Finish video cutscene called!');
-
-    var cutsceneType:CutsceneType = VideoCutscene.cutsceneType;
-
-    #if html5
-    if (vid != null)
-    {
-      PlayState.instance.remove(vid);
-    }
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.stop();
-      PlayState.instance.remove(vid);
-    }
-    #end
-
-    #if (html5 || hxvlc)
-    vid.destroy();
-    vid = null;
-    #end
-
-    PlayState.instance.camHUD.visible = true;
-
-    FlxTween.tween(blackScreen, {alpha: 0}, transitionTime, {
-      ease: FlxEase.quadInOut,
-      onComplete: function(twn:FlxTween)
-      {
-        PlayState.instance.remove(blackScreen);
-        blackScreen = null;
-      }
-    });
-    FlxTween.tween(FlxG.camera, {zoom: PlayState.instance.stageZoom}, transitionTime, {
-      ease: FlxEase.quadInOut,
-      onComplete: function(twn:FlxTween)
-      {
-        onVideoEnded.dispatch();
-        onCutsceneFinish(cutsceneType);
-      }
-    });
-  }
-
-  /**
-   * The default callback used when a cutscene is finished.
-   * You can specify your own callback when calling `VideoCutscene#play()`.
-   */
-  static function onCutsceneFinish(cutsceneType:CutsceneType):Void
-  {
-    switch (cutsceneType)
-    {
-      case CutsceneType.STARTING:
-        PlayState.instance.startCountdown();
-      case CutsceneType.ENDING:
-        PlayState.instance.endSong(true); // true = right goddamn now
-      case CutsceneType.MIDSONG:
-        // Do nothing.
-        // throw "Not implemented!";
+      if (child != null && child.exists && child.cameras != cameras) child.cameras = cameras;
     }
   }
 
   /**
-   * Destroy the active cutscene, if any. Separate from finishVideo() so that it doesn't trigger onCutsceneFinish().
+   * @return Whether a video cutscene is currently playing.
    */
-  public static function destroyVideo()
+  public function isPlaying():Bool
   {
-    #if html5
-    if (vid != null) PlayState.instance.remove(vid);
-    #end
-
-    #if hxvlc
-    if (vid != null)
-    {
-      vid.stop();
-      PlayState.instance.remove(vid);
-    }
-    #end
-
-    #if (html5 || hxvlc)
-    if (vid != null)
-    {
-      vid?.destroy();
-      vid = null;
-    }
-    #end
-
-    if (blackScreen != null)
-    {
-      PlayState.instance.remove(blackScreen);
-      blackScreen = null;
-    }
+    return video != null;
   }
-}
 
-enum CutsceneType
-{
-  STARTING; // The default cutscene type. Starts the countdown after the video is done.
-  MIDSONG; // Does nothing.
-  ENDING; // Ends the song after the video is done.
+  override public function toString():String
+  {
+    return 'Video Cutscene($cutsceneId)';
+  }
+
+  override public function getType():CutsceneType
+  {
+    return CutsceneType.VIDEO;
+  }
 }

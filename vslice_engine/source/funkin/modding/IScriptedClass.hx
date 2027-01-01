@@ -16,12 +16,20 @@ interface IScriptedClass
 }
 
 /**
- * Defines an element which can receive script events.
- * For example, the PlayState dispatches the event to all its child elements.
+ * Defines an element which can receive script events and propagate them to its children,
+ * generally the current state.
  */
 interface IEventHandler
 {
-  public function dispatchEvent(event:ScriptEvent):Void;
+  /**
+   * Propagate a script event to this handler's children.
+   *
+   * @param event The script event to propagate.
+   * @param finish If `true`, the event will automatically be marked as not in use once dispatched to all relevant children.
+   *   Keep this `true` by default to allow event objects to be reused, optimizing memory usage.
+   *   Set to `false` if you plan to perform other operations on the event before freeing it.
+   */
+  public function dispatchEvent(event:ScriptEvent, finish:Bool = true):Void;
 }
 
 /**
@@ -71,6 +79,11 @@ interface INoteScriptedClass extends IScriptedClass
    * Called when EITHER player (usually the player) misses a note.
    */
   public function onNoteMiss(event:NoteScriptEvent):Void;
+
+  /**
+   * Called when either player holds a note.
+   */
+  public function onNoteHoldHit(event:HoldNoteScriptEvent):Void;
 
   /**
    * Called when EITHER player (usually the player) drops a hold note.
@@ -158,6 +171,11 @@ interface IPlayStateScriptedClass extends INoteScriptedClass extends IBPMSyncedS
   public function onSongEvent(event:SongEventScriptEvent):Void;
 
   /**
+   * Called every frame while a Custom Event runs, from 0% to 100%.
+   */
+  public function onCustomEvent(event:CustomEventScriptEvent):Void;
+
+  /**
    * Called when the countdown of the song starts.
    */
   public function onCountdownStart(event:CountdownScriptEvent):Void;
@@ -207,6 +225,21 @@ interface IFreeplayScriptedClass extends IScriptedClass
    * Called when Freeplay is closed.
    */
   public function onFreeplayClose(event:FreeplayScriptEvent):Void;
+
+  /**
+   * Called when a capsule receives a new rank.
+   */
+  public function onCapsuleNewRank(event:CapsuleScriptEvent):Void;
+
+  /**
+   * Called when the new rank letter slams onto the current freeplay capsule.
+   */
+  public function onRankSlam(event:CapsuleScriptEvent):Void;
+
+  /**
+   * Called when the entire freeplay capsule slams down, after a new rank transition.
+   */
+  public function onCapsuleSlam(event:CapsuleScriptEvent):Void;
 }
 
 /**
@@ -231,17 +264,89 @@ interface ICharacterSelectScriptedClass extends IScriptedClass
 }
 
 /**
- * Defines a set of callbacks activated during a dialogue conversation.
+ * Defines a set of callbacks activated during a cutscene.
  */
-interface IDialogueScriptedClass extends IScriptedClass
+interface ICutsceneScriptedClass extends IScriptedClass
 {
   /**
-   * Called as the dialogue starts, and before the first dialogue text is displayed.
+   * Called as the cutscene starts.
    */
-  public function onDialogueStart(event:DialogueScriptEvent):Void;
+  public function onCutsceneStart(event:CutsceneScriptEvent):Void;
 
+  /**
+   * Called as the cutscene gets advanced.
+   */
+  public function onCutsceneNext(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene pauses.
+   */
+  public function onCutscenePause(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene resumes.
+   */
+  public function onCutsceneResume(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene skips.
+   */
+  public function onCutsceneSkip(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene restarts.
+   */
+  public function onCutsceneRestart(event:CutsceneScriptEvent):Void;
+
+  /**
+   * Called as the cutscene ends.
+   */
+  public function onCutsceneEnd(event:CutsceneScriptEvent):Void;
+}
+
+/**
+ * Defines a set of callbacks activated during a cutscene queue.
+ */
+interface ICutsceneQueueScriptedClass extends IScriptedClass
+{
+  /**
+   * Called as the queue starts.
+   */
+  public function onCutsceneQueueStart(event:CutsceneQueueScriptEvent):Void;
+
+  /**
+   * Called as the queue cycled.
+   */
+  public function onCutsceneQueueCycled(event:CutsceneQueueScriptEvent):Void;
+
+  /**
+   * Called as the queue ends.
+   */
+  public function onCutsceneQueueEnd(event:CutsceneQueueScriptEvent):Void;
+}
+
+/**
+ * Defines a set of callbacks activated during a dialogue conversation.
+ */
+interface IDialogueScriptedClass extends ICutsceneScriptedClass
+{
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTypingComplete(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called as the dialogue text is typing.
+   */
+  public function onDialogueTyping(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called when the user presses ACCEPT to advance the conversation while it is already advancing.
+   */
   public function onDialogueCompleteLine(event:DialogueScriptEvent):Void;
+
+  /**
+   * Called when the conversation starts, or when the user presses ACCEPT to advance the conversation.
+   */
   public function onDialogueLine(event:DialogueScriptEvent):Void;
-  public function onDialogueSkip(event:DialogueScriptEvent):Void;
-  public function onDialogueEnd(event:DialogueScriptEvent):Void;
 }

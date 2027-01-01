@@ -98,6 +98,15 @@ enum abstract ScriptEventType(String) from String to String
   public var NOTE_MISS = 'NOTE_MISS';
 
   /**
+   * Called when a character holds a hold note.
+   * Important information such as note data, player/opponent, etc. are all provided.
+   *
+   * This event IS cancelable! Canceling this event prevents the hold note from being held,
+   *   and will likely result in a miss later.
+   */
+  var NOTE_HOLD_HIT = 'NOTE_HOLD_HIT';
+
+  /**
    * Called when a character lets go of a hold note.
    * Important information such as note data, player/opponent, etc. are all provided.
    *
@@ -122,6 +131,13 @@ enum abstract ScriptEventType(String) from String to String
    *   thus blocking its normal functionality.
    */
   public var SONG_EVENT = 'SONG_EVENT';
+
+  /**
+   * Called every frame while a Custom Event is running, with how far through it the song is.
+   *
+   * This event is not cancelable.
+   */
+  public var CUSTOM_EVENT = 'CUSTOM_EVENT';
 
   /**
    * Called when the song starts. This occurs as the countdown ends and the instrumental begin.
@@ -300,6 +316,27 @@ enum abstract ScriptEventType(String) from String to String
   public var FREEPLAY_CLOSE = 'FREEPLAY_CLOSE';
 
   /**
+   * Called when the player gets a new rank on a capsule.
+   *
+   * This event is not cancelable.
+   */
+  public var FREEPLAY_NEW_RANK = 'FREEPLAY_NEW_RANK';
+
+  /**
+   * Called when the new rank slams down on a capsule.
+   *
+   * This event is not cancelable.
+   */
+  public var FREEPLAY_RANK_SLAM = 'FREEPLAY_RANK_SLAM';
+  
+  /**
+   * Called when the entire freeplay capsule slams down.
+   *
+   * This event is not cancelable.
+   */
+  public var FREEPLAY_CAPSULE_SLAM = 'FREEPLAY_CAPSULE_SLAM';
+
+  /**
    * Called when a character is selected, but not confirmed, in Character Select.
    *
    * This event is not cancelable.
@@ -321,11 +358,91 @@ enum abstract ScriptEventType(String) from String to String
   public var CHARACTER_CONFIRMED = 'CHARACTER_CONFIRMED';
 
   /**
-   * Called when the game starts a conversation.
+   * Called when the game starts a cutscene.
    *
    * This event is not cancelable.
    */
-  public var DIALOGUE_START = 'DIALOGUE_START';
+  public var CUTSCENE_START = 'CUTSCENE_START';
+
+  /**
+   * Called to advance the cutscene.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from getting advanced.
+   * - This event is called when the user presses ACCEPT to advance the cutscene.
+   */
+  public var CUTSCENE_NEXT = 'CUTSCENE_NEXT';
+
+  /**
+   * Called when the game pauses a cutscene.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_PAUSE = 'CUTSCENE_PAUSE';
+
+  /**
+   * Called when the game resumes a cutscene.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_RESUME = 'CUTSCENE_RESUME';
+
+  /**
+   * Called to skip the cutscene.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from skipping.
+   */
+  public var CUTSCENE_SKIP = 'CUTSCENE_SKIP';
+
+  /**
+   * Called to restart the cutscene.
+   *
+   * This event IS cancelable! Canceling this event will prevent the cutscene from restarting.
+   */
+  public var CUTSCENE_RESTART = 'CUTSCENE_RESTART';
+
+  /**
+   * Called when the game ends a cutscene.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_END = 'CUTSCENE_END';
+
+  /**
+   * Called when the game starts a cutscene queue.
+   *
+   * This event is not cancelable.
+   */
+  public var CUTSCENE_QUEUE_START = 'CUTSCENE_QUEUE_START';
+
+  /**
+   * Called when the game cycles a cutscene queue.
+   *
+   * This event IS cancelable! Cancelling it prevents the queue from cycling to the next cutscene.
+   */
+  public var CUTSCENE_QUEUE_CYCLE = 'CUTSCENE_QUEUE_CYCLE';
+
+  /**
+   * Called when the game resumes a cutscene.
+   *
+   * This event IS cancelable! Cancelling it prevents the queue from ending.
+   */
+  public var CUTSCENE_QUEUE_END = 'CUTSCENE_QUEUE_END';
+
+  /**
+   * Called to advance the conversation.
+   *
+   * This event is not cancelable.
+   * - This event is called when the conversation text is currently typing.
+   */
+  public var DIALOGUE_TYPING_COMPLETE = 'DIALOGUE_TYPING_COMPLETE';
+
+  /**
+   * Called to advance the conversation.
+   *
+   * This event is not cancelable.
+   * - This event is called when the conversation text is currently typing.
+   */
+  public var DIALOGUE_TYPING = 'DIALOGUE_TYPING';
 
   /**
    * Called to display the next line of conversation.
@@ -342,20 +459,6 @@ enum abstract ScriptEventType(String) from String to String
    * - This event is called when the user presses ACCEPT to advance the conversation while it is already advancing.
    */
   public var DIALOGUE_COMPLETE_LINE = 'DIALOGUE_COMPLETE_LINE';
-
-  /**
-   * Called to skip the conversation.
-   *
-   * This event IS cancelable! Canceling this event will prevent the conversation from skipping.
-   */
-  public var DIALOGUE_SKIP = 'DIALOGUE_SKIP';
-
-  /**
-   * Called when the game ends a conversation.
-   *
-   * This event is not cancelable.
-   */
-  public var DIALOGUE_END = 'DIALOGUE_END';
 
   /**
    * Allow for comparing `ScriptEventType` to `String`.

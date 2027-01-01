@@ -1,31 +1,49 @@
 package funkin.save;
 
+import funkin.util.tools.ISerializable;
 import flixel.util.FlxSave;
 import funkin.input.Controls.Device;
-import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.touch.ui.FunkinHitbox;
+import funkin.play.scoring.Scoring.ScoringRank;
 import funkin.play.scoring.Scoring;
 import funkin.play.scoring.Scoring.ScoringRank;
 import funkin.save.migrator.RawSaveData_v1_0_0;
 import funkin.save.migrator.SaveDataMigrator;
+import funkin.data.character.CharacterRegistry;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorLiveInputStyle;
+import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformFilter;
+import funkin.ui.debug.charting.ChartEditorState.ChartEditorWaveformPos;
 import funkin.ui.debug.charting.ChartEditorState.ChartEditorTheme;
-import funkin.ui.debug.stageeditor.StageEditorState.StageEditorTheme;
 import funkin.util.FileUtil;
 import funkin.util.macro.ConsoleMacro;
 import funkin.util.macro.SaveMacro;
 import funkin.util.SerializerUtil;
-import funkin.mobile.ui.FunkinHitbox;
+import funkin.touch.ui.FunkinHitbox;
 import thx.semver.Version;
+import flixel.util.FlxSave.SaveFailureType;
+import flixel.util.FlxSave.LoadFailureType;
 #if FEATURE_NEWGROUNDS
 import funkin.api.newgrounds.Medals;
 import funkin.api.newgrounds.Leaderboards;
 #end
 
-@:nullSafety @:build(funkin.util.macro.SaveMacro.buildSaveProperties())
-class Save implements ConsoleClass
+@:nullSafety
+@:build(funkin.util.macro.SaveMacro.buildSaveProperties())
+class Save implements ConsoleClass implements ISerializable
 {
-  public static final SAVE_DATA_VERSION:thx.semver.Version = "2.1.1";
-  public static final SAVE_DATA_VERSION_RULE:thx.semver.VersionRule = ">=2.1.0 <2.2.0";
+  /**
+   * The current version of the save data schema.
+   */
+  public static final SAVE_DATA_VERSION:thx.semver.Version = '2.1.1';
+
+  /**
+   * The versions of the save data schema that are compatible with this version of the game without migration.
+   */
+  public static final SAVE_DATA_VERSION_RULE:thx.semver.VersionRule = '>=2.1.0 <2.2.0';
+
+  /**
+   * The underlying save data system.
+   */
   public static var system:SaveSystem = new SaveSystem();
 
   /**
@@ -43,9 +61,18 @@ class Save implements ConsoleClass
 
   var data:RawSaveData;
 
-  public static function load():Save
+  /**
+   * Load the game's save data from disk.
+   *
+   * @param force Whether to force a reload from disk, even if the save data is already loaded.
+   * @return The resulting Save.
+   */
+  public static function load(force:Bool = false):Save
   {
     trace(' SAVE '.bold().bg_note_down() + ' Loading save...');
+
+    if (force) _instance = null;
+    if (!force && _instance != null) return _instance;
 
     // Bind save data.
     final loadedSave:Save = loadFromSlot(Constants.BASE_SAVE_SLOT);
@@ -54,6 +81,9 @@ class Save implements ConsoleClass
     return loadedSave;
   }
 
+  /**
+   * Clear the game's save data and write the default values to disk.
+   */
   public static function clearData():Void
   {
     _instance = Save.system.clearSlot(Constants.BASE_SAVE_SLOT);
@@ -72,10 +102,24 @@ class Save implements ConsoleClass
     updateVersionToLatest();
   }
 
+  /**
+   * @return A Save Data object representing the default values.
+   */
   public static function getDefaultData():RawSaveData
   {
     #if mobile
-    var refreshRate:Int = FlxG.stage.window.displayMode.refreshRate;
+    var refreshRate:Int = 60;
+    try
+    {
+      final window = FlxG.stage?.window;
+      if (window != null) refreshRate = window.displayMode.refreshRate;
+      else
+        refreshRate = lime.system.System.getDisplay(0)?.currentMode?.refreshRate ?? 60;
+    }
+    catch (e:Dynamic)
+    {
+      refreshRate = 60;
+    }
     if (refreshRate < 60) refreshRate = 60;
     #end
     return {
@@ -107,8 +151,11 @@ class Save implements ConsoleClass
         subtitles: true,
         hapticsMode: 'All',
         hapticsIntensityMultiplier: 1,
+        controlsScheme: FunkinHitboxControlSchemes.Arrows,
         autoPause: true,
         vsyncMode: 'Off',
+        nvReflex: 'Off',
+        renderer: 'Auto',
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
         globalOffset: 0,
@@ -140,8 +187,8 @@ class Save implements ConsoleClass
       mobileOptions: {
         // Reasonable defaults.
         screenTimeout: false,
-        controlsScheme: FunkinHitboxControlSchemes.Arrows,
-        noAds: false
+        noAds: false,
+        renderScale: null
       },
       #end
       mods: {
@@ -151,20 +198,39 @@ class Save implements ConsoleClass
       },
       unlocks: {
         // Default to having seen the default character.
-        charactersSeen: ["bf"],
+        charactersSeen: ['bf'],
         oldChar: false
       },
       optionsChartEditor: {
         // Reasonable defaults.
         previousFiles: [],
         noteQuant: 3,
-        chartEditorLiveInputStyle: ChartEditorLiveInputStyle.None,
+        zoomLevel: 6,
+        chartEditorLiveInputStyle: ChartEditorLiveInputStyle.NumberKeys,
+        chartEditorWaveformPos: ChartEditorWaveformPos.Overlay,
+        showInstrumentalWaveform: false,
+        waveformFilter: ChartEditorWaveformFilter.None,
+        waveformFilterStrength: 0.5,
         theme: ChartEditorTheme.Light,
         playtestStartTime: false,
         playtestAudioSettings: false,
         playtestResultsSettings: false,
+        playtestPracticeMode: false,
+        playtestBotPlayMode: false,
+        playtestSongScripts: true,
+        stackedNoteThreshold: 0.0,
         downscroll: false,
         showNoteKinds: true,
+        showDifficultyHeatmap: false,
+        showPreviewReflections: true,
+        showBeatLines: true,
+        showBeatShading: false,
+        showSnapLines: true,
+        showCursorLine: true,
+        constantScroll: false,
+        constantScrollSpeed: 1.0,
+        uiScale: 1.45,
+        gridBackingAlpha: 0.92,
         metronomeVolume: 1.0,
         hitsoundVolumePlayer: 1.0,
         hitsoundVolumeOpponent: 1.0,
@@ -174,14 +240,17 @@ class Save implements ConsoleClass
         playbackSpeed: 0.5,
         themeMusic: true
       },
-      optionsStageEditor: {
+      optionsCameraEditor: {
         previousFiles: [],
-        moveStep: "1px",
-        angleStep: 5,
-        theme: StageEditorTheme.Light,
-        bfChar: "bf",
-        gfChar: "gf",
-        dadChar: "dad"
+        theme: ChartEditorTheme.Light,
+        zoomToPlayhead: false,
+        fitCameraToViewport: false,
+      },
+      optionsAssetEditor: {
+        previousStageFiles: []
+      },
+      optionsQuickMenu: {
+        firstRun: false
       }
     };
   }
@@ -244,7 +313,7 @@ class Save implements ConsoleClass
   /// MODS
   ///
   @:saveProperty(data.mods.enabledMods)
-  public var enabledModDirs:SaveProperty<Array<String>>;
+  public var enabledModIds:SaveProperty<Array<String>>;
   ///
   /// CHART EDITOR OPTIONS
   ///
@@ -254,12 +323,42 @@ class Save implements ConsoleClass
   public var chartEditorHasBackup:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.noteQuant, 3)
   public var chartEditorNoteQuant:SaveProperty<Int>;
-  @:saveProperty(data.optionsChartEditor.chartEditorLiveInputStyle, ChartEditorLiveInputStyle.None)
+  @:saveProperty(data.optionsChartEditor.zoomLevel, 6)
+  public var chartEditorZoomLevel:SaveProperty<Int>;
+  @:saveProperty(data.optionsChartEditor.chartEditorLiveInputStyle, ChartEditorLiveInputStyle.NumberKeys)
   public var chartEditorLiveInputStyle:SaveProperty<ChartEditorLiveInputStyle>;
+  @:saveProperty(data.optionsChartEditor.chartEditorWaveformPos, ChartEditorWaveformPos.Overlay)
+  public var chartEditorWaveformPos:SaveProperty<ChartEditorWaveformPos>;
+  @:saveProperty(data.optionsChartEditor.showInstrumentalWaveform, false)
+  public var chartEditorShowInstrumentalWaveform:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.waveformFilter, ChartEditorWaveformFilter.None)
+  public var chartEditorWaveformFilter:SaveProperty<ChartEditorWaveformFilter>;
+  @:saveProperty(data.optionsChartEditor.waveformFilterStrength, 0.5)
+  public var chartEditorWaveformFilterStrength:SaveProperty<Float>;
   @:saveProperty(data.optionsChartEditor.downscroll, false)
   public var chartEditorDownscroll:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.showNoteKinds, true)
   public var chartEditorShowNoteKinds:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showDifficultyHeatmap, false)
+  public var chartEditorShowDifficultyHeatmap:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showPreviewReflections, true)
+  public var chartEditorShowPreviewReflections:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showBeatLines, true)
+  public var chartEditorShowBeatLines:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showBeatShading, false)
+  public var chartEditorShowBeatShading:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showSnapLines, true)
+  public var chartEditorShowSnapLines:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.showCursorLine, true)
+  public var chartEditorShowCursorLine:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.constantScroll, false)
+  public var chartEditorConstantScroll:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.constantScrollSpeed, 1.0)
+  public var chartEditorConstantScrollSpeed:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.uiScale, 1.45)
+  public var chartEditorUIScale:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.gridBackingAlpha, 0.92)
+  public var chartEditorGridBackingAlpha:SaveProperty<Float>;
   @:saveProperty(data.optionsChartEditor.showSubtitles, true)
   public var chartEditorShowSubtitles:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.playtestStartTime, false)
@@ -268,6 +367,14 @@ class Save implements ConsoleClass
   public var chartEditorPlaytestAudioSettings:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.playtestResultsSettings, false)
   public var chartEditorPlaytestResultsSettings:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.playtestPracticeMode, false)
+  public var chartEditorPlaytestPracticeMode:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.playtestBotPlayMode, false)
+  public var chartEditorPlaytestBotPlayMode:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.playtestSongScripts, true)
+  public var chartEditorPlaytestSongScripts:SaveProperty<Bool>;
+  @:saveProperty(data.optionsChartEditor.stackedNoteThreshold, 0.0)
+  public var chartEditorStackedNoteThreshold:SaveProperty<Float>;
   @:saveProperty(data.optionsChartEditor.theme, ChartEditorTheme.Light)
   public var chartEditorTheme:SaveProperty<ChartEditorTheme>;
   @:saveProperty(data.optionsChartEditor.metronomeVolume, 1.0)
@@ -286,6 +393,10 @@ class Save implements ConsoleClass
   public var chartEditorThemeMusic:SaveProperty<Bool>;
   @:saveProperty(data.optionsChartEditor.playbackSpeed, 0.5)
   public var chartEditorPlaybackSpeed:SaveProperty<Float>;
+  @:saveProperty(data.optionsChartEditor.hiddenPlaybarItems, ['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed'])
+  public var chartEditorHiddenPlaybarItems:SaveProperty<Array<String>>;
+  @:saveProperty(data.optionsChartEditor.showPlaybarMixer, false)
+  public var chartEditorShowPlaybarMixer:SaveProperty<Bool>;
 
   /**
    * Marks whether a character has been introduced in the Character Select screen.
@@ -299,69 +410,25 @@ class Save implements ConsoleClass
   @:saveProperty(data.unlocks.oldChar)
   public var oldChar:SaveProperty<Bool>;
 
+  @:saveProperty(data.optionsQuickMenu.firstRun, false)
+  public var quickMenuFirstRun:SaveProperty<Bool>;
   ///
-  /// STAGE EDITOR
+  /// CAMERA EDITOR OPTIONS
   ///
-  @:saveProperty(data.optionsStageEditor.previousFiles, [])
-  public var stageEditorPreviousFiles:SaveProperty<Array<String>>;
-  @:saveProperty(data.optionsStageEditor.hasBackup, false)
-  public var stageEditorHasBackup:SaveProperty<Bool>;
-  @:saveProperty(data.optionsStageEditor.moveStep, "1px")
-  public var stageEditorMoveStep:SaveProperty<String>;
-  @:saveProperty(data.optionsStageEditor.angleStep, 5.0)
-  public var stageEditorAngleStep:SaveProperty<Float>;
-  @:saveProperty(data.optionsStageEditor.theme, StageEditorTheme.Light)
-  public var stageEditorTheme:SaveProperty<StageEditorTheme>;
-  public var stageBoyfriendChar(get, set):String;
+  @:saveProperty(data.optionsCameraEditor.previousFiles, [])
+  public var cameraEditorPreviousFiles:SaveProperty<Array<String>>;
+  @:saveProperty(data.optionsCameraEditor.hasBackup, false)
+  public var cameraEditorHasBackup:SaveProperty<Bool>;
+  @:saveProperty(data.optionsCameraEditor.zoomToPlayhead, false)
+  public var cameraEditorZoomToPlayhead:SaveProperty<Bool>;
+  @:saveProperty(data.optionsCameraEditor.fitCameraToViewport, false)
+  public var cameraEditorFitCameraToViewport:SaveProperty<Bool>;
 
-  function get_stageBoyfriendChar():String
-  {
-    if (data.optionsStageEditor.bfChar == null
-      || CharacterDataParser.fetchCharacterData(data.optionsStageEditor.bfChar) == null) data.optionsStageEditor.bfChar = "bf";
-    return data.optionsStageEditor.bfChar;
-  }
-
-  function set_stageBoyfriendChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.bfChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.bfChar;
-  }
-
-  public var stageGirlfriendChar(get, set):String;
-
-  function get_stageGirlfriendChar():String
-  {
-    if (data.optionsStageEditor.gfChar == null
-      || CharacterDataParser.fetchCharacterData(data.optionsStageEditor.gfChar ?? "") == null) data.optionsStageEditor.gfChar = "gf";
-    return data.optionsStageEditor.gfChar;
-  }
-
-  function set_stageGirlfriendChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.gfChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.gfChar;
-  }
-
-  public var stageDadChar(get, set):String;
-
-  function get_stageDadChar():String
-  {
-    if (data.optionsStageEditor.dadChar == null
-      || CharacterDataParser.fetchCharacterData(data.optionsStageEditor.dadChar ?? "") == null) data.optionsStageEditor.dadChar = "dad";
-    return data.optionsStageEditor.dadChar;
-  }
-
-  function set_stageDadChar(value:String):String
-  {
-    // Set and apply.
-    data.optionsStageEditor.dadChar = value;
-    Save.system.flush();
-    return data.optionsStageEditor.dadChar;
-  }
+  ///
+  /// ASSET EDITOR OPTIONS
+  ///
+  @:saveProperty(data.optionsAssetEditor.previousStageFiles, [])
+  public var assetEditorPreviousStageFiles:SaveProperty<Array<String>>;
 
   /// UTIL FUNCTIONS
 
@@ -374,8 +441,8 @@ class Save implements ConsoleClass
   }
 
   /**
-   * When we've seen a character unlock, add it to the list of characters seen.
-   * @param character
+   * When we've seen a character unlock in Character Select, add it to the list of characters seen.
+   * @param character The playable character ID to add.
    */
   public function addCharacterSeen(character:String):Void
   {
@@ -395,8 +462,10 @@ class Save implements ConsoleClass
    * @param difficultyId The difficulty to check.
    * @return A data structure containing score, judgement counts, and accuracy. Returns `null` if no score is saved.
    */
-  public function getLevelScore(levelId:String, difficultyId:String = 'normal'):Null<SaveScoreData>
+  public function getLevelScore(levelId:String, ?difficultyId:String):Null<SaveScoreData>
   {
+    difficultyId ??= Constants.DEFAULT_DIFFICULTY;
+
     if (data.scores?.levels == null)
     {
       if (data.scores == null)
@@ -422,6 +491,9 @@ class Save implements ConsoleClass
 
   /**
    * Apply the score the user achieved for a given level on a given difficulty.
+   * @param levelId The level ID to check.
+   * @param difficultyId The difficulty to check.
+   * @param score The new score to apply.
    */
   public function setLevelScore(levelId:String, difficultyId:String, score:SaveScoreData):Void
   {
@@ -435,8 +507,17 @@ class Save implements ConsoleClass
     Save.system.flush();
   }
 
-  public function isLevelHighScore(levelId:String, difficultyId:String = 'normal', score:SaveScoreData):Bool
+  /**
+   * Compare the provided score to the current high score for the given level, and return `true` if the new score is better.
+   * @param levelId The level ID to check.
+   * @param difficultyId The difficulty to check.
+   * @param score The new score to compare with.
+   * @return `true` if the new score is better than the current high score.
+   */
+  public function isLevelHighScore(levelId:String, ?difficultyId:String, score:SaveScoreData):Bool
   {
+    difficultyId ??= Constants.DEFAULT_DIFFICULTY;
+
     var level = data.scores.levels.get(levelId);
     if (level == null)
     {
@@ -451,15 +532,22 @@ class Save implements ConsoleClass
     return score.score > currentScore.score;
   }
 
+  /**
+   * Returns `true` if the level has been beaten on any of the listed difficulties.
+   *
+   * NOTE: If the compile flag `-DUNLOCK_EVERYTHING` is enabled, `hasBeatenLevel()` will always return `true`.
+   *
+   * @param levelId The song ID to check.
+   * @param difficultyList The difficulties to check. Defaults to `easy`, `normal`, and `hard`.
+   * @return Whether the level has been beaten on any of the listed difficulties.
+   */
   public function hasBeatenLevel(levelId:String, ?difficultyList:Array<String>):Bool
   {
     #if UNLOCK_EVERYTHING
     return true;
     #end
-    if (difficultyList == null)
-    {
-      difficultyList = ['easy', 'normal', 'hard'];
-    }
+
+    difficultyList ??= Constants.DEFAULT_DIFFICULTY_LIST;
     for (difficulty in difficultyList)
     {
       var score:Null<SaveScoreData> = getLevelScore(levelId, difficulty);
@@ -488,32 +576,47 @@ class Save implements ConsoleClass
    * @param variation The variation to check. Defaults to empty string. Appended to difficulty with `-`, e.g. `easy-pico`.
    * @return A data structure containing score, judgement counts, and accuracy. Returns `null` if no score is saved.
    */
-  public function getSongScore(songId:String, difficultyId:String = 'normal', ?variation:String):Null<SaveScoreData>
+  public function getSongScore(songId:String, ?difficultyId:String, ?variation:String):Null<SaveScoreData>
   {
-    var song = data.scores.songs.get(songId);
-    if (song == null)
+    difficultyId ??= Constants.DEFAULT_DIFFICULTY;
+
+    var song:SaveScoreDifficultiesData = data.scores.songs.get(songId) ?? [];
+    if (song.size() == 0)
     {
-      trace(' SAVE '.bold().bg_note_down() + ' WARNING '.warning() + 'Could not find song data for $songId $difficultyId $variation');
-      song = [];
+      // trace(' SAVE '.bold().bg_note_down() + ' WARNING '.warning() + 'No save data for $songId $difficultyId $variation')
       data.scores.songs.set(songId, song);
     }
+
     // 'default' variations are left with no suffix ('easy', 'normal', 'hard'),
-    // along with 'erect' variations ('erect', 'nightmare')
+    // 'erect' variations are left with no suffix too ('erect', 'nightmare') due to backwards compatibility
     // otherwise, we want to add a suffix of our current variation to get the save data.
-    if (variation != null && variation != '' && variation != 'default' && variation != 'erect')
+    if (variation != null && variation != '' && variation != Constants.DEFAULT_VARIATION && variation != 'erect')
     {
       difficultyId = '${difficultyId}-${variation}';
     }
     return song.get(difficultyId);
   }
 
-  public function getSongRank(songId:String, difficultyId:String = 'normal', ?variation:String):Null<ScoringRank>
+  /**
+   * Get the rank the user achieved for a given song on a given difficulty.
+   * @param songId The ID of the song.
+   * @param difficultyId The difficulty to check.
+   * @param variation The variation to check.
+   * @return The rank the user achieved for the song, or `null` if no score is saved.
+   */
+  public function getSongRank(songId:String, ?difficultyId:String, ?variation:String):Null<ScoringRank>
   {
+    difficultyId ??= Constants.DEFAULT_DIFFICULTY;
+
     return Scoring.calculateRank(getSongScore(songId, difficultyId, variation));
   }
 
   /**
    * Directly set the score the user achieved for a given song on a given difficulty.
+   *
+   * @param songId The ID of the song.
+   * @param difficultyId The difficulty to check.
+   * @param score The new score to apply.
    */
   public function setSongScore(songId:String, difficultyId:String, score:SaveScoreData):Void
   {
@@ -529,32 +632,44 @@ class Save implements ConsoleClass
 
   /**
    * Only replace the ranking data for the song, because the old score is still better.
+   *
+   * @param songId The ID of the song.
+   * @param difficultyId The difficulty to check.
+   * @param newScoreData The new score to apply.
    */
   public function applySongRank(songId:String, difficultyId:String, newScoreData:SaveScoreData):Void
   {
     var newRank = Scoring.calculateRank(newScoreData);
     if (newScoreData == null || newRank == null) return;
-    var song = data.scores.songs.get(songId);
-    if (song == null)
+
+    var song = data.scores.songs.get(songId) ?? [];
+    // If the song doesn't have a highscore yet on any difficulty, set the score directly.
+    if (song.size() == 0)
     {
-      song = [];
+      // Directly set the highscore.
       data.scores.songs.set(songId, song);
     }
+
     var previousScoreData = song.get(difficultyId);
     var previousRank = Scoring.calculateRank(previousScoreData);
+    // If the song has no highscore yet on this difficulty, set the score directly.
     if (previousScoreData == null || previousRank == null)
     {
       // Directly set the highscore.
       setSongScore(songId, difficultyId, newScoreData);
       return;
     }
-    // Set the high score and the high rank separately.
-    var newScore:SaveScoreData = {
-      score: (previousScoreData.score > newScoreData.score) ? previousScoreData.score : newScoreData.score,
-      tallies: (previousRank > newRank
-        || Scoring.tallyCompletion(previousScoreData.tallies) > Scoring.tallyCompletion(newScoreData.tallies)) ? previousScoreData.tallies : newScoreData.tallies
-    };
-    song.set(difficultyId, newScore);
+
+    // Compare the high score and the high rank separately.
+    // This prevents an issue where a lower rank could apply when getting a higher score.
+    var useOldTallies:Bool = previousRank > newRank || Scoring.tallyCompletion(previousScoreData.tallies) > Scoring.tallyCompletion(newScoreData.tallies);
+    var newHighScore:Int = (previousScoreData.score > newScoreData.score) ? previousScoreData.score : newScoreData.score;
+    var newHighTallies:SaveScoreTallyData = useOldTallies ? previousScoreData.tallies : newScoreData.tallies;
+
+    song.set(difficultyId, {
+      score: newHighScore,
+      tallies: newHighTallies
+    });
     Save.system.flush();
   }
 
@@ -565,8 +680,10 @@ class Save implements ConsoleClass
    * @param score The score to check.
    * @return Whether the score is better than the current high score.
    */
-  public function isSongHighScore(songId:String, difficultyId:String = 'normal', score:SaveScoreData):Bool
+  public function isSongHighScore(songId:String, ?difficultyId:String, score:SaveScoreData):Bool
   {
+    difficultyId ??= Constants.DEFAULT_DIFFICULTY;
+
     var song = data.scores.songs.get(songId);
     if (song == null)
     {
@@ -588,8 +705,10 @@ class Save implements ConsoleClass
    * @param score The score to check the rank for.
    * @return Whether the score's rank is better than the current rank.
    */
-  public function isSongHighRank(songId:String, difficultyId:String = 'normal', score:SaveScoreData):Bool
+  public function isSongHighRank(songId:String, ?difficultyId:String, score:SaveScoreData):Bool
   {
+    difficultyId ??= Constants.DEFAULT_DIFFICULTY;
+
     var newScoreRank = Scoring.calculateRank(score);
     if (newScoreRank == null)
     {
@@ -613,48 +732,123 @@ class Save implements ConsoleClass
   }
 
   /**
-   * Has the provided song been beaten on one of the listed difficulties?
-   * Note: This function can still take in the 'difficulty-variation' format for the difficultyList parameter
-   * as it is used in the old save data format. However inputting a variation will append it to the difficulty
-   * so you can do `hasBeatenSong('dadbattle', ['easy-pico'])` to check if you've beaten the Pico mix on easy.
-   * or you can do `hasBeatenSong('dadbattle', ['easy'], 'pico')` to check if you've beaten the Pico mix on easy.
-   * however you should not mix the two as it will append '-pico' to the 'easy-pico' if it's inputted into the array.
+   * Returns `true` if the song has been beaten on any of the listed difficulties.
+   *
+   * NOTE: If the compile flag `-DUNLOCK_EVERYTHING` is enabled, `hasBeatenSong()` will always return `true`,
+   * but `hasSongScore()` only returns `true` if there is a score for that difficulty.
+   *
    * @param songId The song ID to check.
    * @param difficultyList The difficulties to check. Defaults to `easy`, `normal`, and `hard`.
-   * @param variation The variation to check. Defaults to empty string. Appended to difficulty list with `-`, e.g. `easy-pico`.
-   *                  This is our old format for getting difficulty/variation information, however we don't want to mess around with
-   *                  save migration just yet.
+   *   Note: This function can still take in the 'difficulty-variation' format for the difficultyList parameter
+   *   as it is used in the old save data format. However inputting a variation will append it to the difficulty
+   *   so you can do `hasBeatenSong('dadbattle', ['easy-pico'])` to check if you've beaten the Pico mix on easy.
+   *   or you can do `hasBeatenSong('dadbattle', ['easy'], 'pico')` to check if you've beaten the Pico mix on easy.
+   *   however you should not mix the two as it will append '-pico' to the 'easy-pico' if it's inputted into the array.
+   * @param variation The variation to check. Defaults to `''` for the default variation.
+   *                  Appended to difficulty list with `-`, e.g. `easy-pico`.
+   *                  This is our old format for getting difficulty/variation information,
+   *                  however we don't want to mess around with save migration just yet.
    * @return Whether the song has been beaten on any of the listed difficulties.
    */
   public function hasBeatenSong(songId:String, ?difficultyList:Array<String>, ?variation:String):Bool
   {
-    if (difficultyList == null)
+    #if UNLOCK_EVERYTHING
+    return true;
+    #end
+
+    // isBlank always catches if the value is null but the Haxe compiler's null safety is too stupid to figure that out
+    // so we need TWO null checks ugh...
+    difficultyList ??= [];
+    variation ??= Constants.DEFAULT_VARIATION;
+    if (variation.isBlank()) variation = Constants.DEFAULT_VARIATION;
+
+    switch (variation)
     {
-      difficultyList = ['easy', 'normal', 'hard'];
+      case Constants.DEFAULT_VARIATION:
+        if (difficultyList.isEmpty()) difficultyList = Constants.DEFAULT_DIFFICULTY_LIST;
+      case 'erect':
+        if (difficultyList.isEmpty()) difficultyList = Constants.DEFAULT_DIFFICULTY_LIST_ERECT;
+      case 'pico':
+        if (difficultyList.isEmpty()) difficultyList = Constants.DEFAULT_DIFFICULTY_LIST;
+      default:
+        if (difficultyList.isEmpty()) difficultyList = Constants.DEFAULT_DIFFICULTY_LIST;
     }
-    if (variation == null) variation = '';
+
+    // Check each difficulty for a score.
     for (difficulty in difficultyList)
     {
-      if (variation != '') difficulty = '${difficulty}-${variation}';
-      var score:Null<SaveScoreData> = getSongScore(songId, difficulty);
-      if (score != null)
+      if (hasSongScore(songId, difficulty, variation))
       {
-        #if NO_UNLOCK_EVERYTHING
-        if (score.score > 0)
-        {
-          // Level has score data, which means we cleared it!
-          return true;
-        }
-        else
-        {
-          // Level has score data, but the score is 0.
-          continue;
-        }
-        #else
         return true;
-        #end
+      }
+      else
+      {
+        continue;
       }
     }
+
+    // No difficulty has a score.
+    return false;
+  }
+
+  /**
+   * Determine if the song has a score for the specified difficulty.
+   *
+   * @param songId The song ID to check.
+   * @param difficultyId The difficulty ID to check. Null checks for a score on any difficulty for the variation.
+   * @param variation The variation ID to check. Defaults to the default variation.
+   * @return Whether the song has a score for the specified difficulty.
+   */
+  public function hasSongScore(songId:String, ?difficultyId:String, ?variation:String):Bool
+  {
+    if (variation.isBlank()) variation = Constants.DEFAULT_VARIATION;
+
+    // Check each difficulty for a score.
+    if (difficultyId.isBlank())
+    {
+      var difficultyList = variation == 'erect' ? Constants.DEFAULT_DIFFICULTY_LIST_ERECT : Constants.DEFAULT_DIFFICULTY_LIST;
+
+      for (difficulty in difficultyList)
+      {
+        if (getSongScore(songId, difficulty, variation) != null)
+        {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Check a specific difficulty for a score.
+    var scoreData:Null<SaveScoreData> = getSongScore(songId, difficultyId, variation);
+    var score = scoreData?.score ?? 0;
+
+    return score > 0;
+  }
+
+  /**
+   * Determine if ANY song has a score on any difficulty, indicating they've completed at least one song.
+   *
+   * @return `true` if any song has a score on any difficulty.
+   */
+  public function hasAnySongScore():Bool
+  {
+    if (data.scores == null) return false;
+    if (data.scores.songs == null) return false;
+    if (data.scores.songs.size() == 0) return false;
+
+    for (songId => saveScoreDifficultiesData in data.scores.songs)
+    {
+      if (saveScoreDifficultiesData.size() == 0) continue;
+
+      for (difficultyId => saveScoreData in saveScoreDifficultiesData)
+      {
+        // Found a song that has a score saved!
+        // This player has beaten at least one song.
+        var currentScore:Int = saveScoreData?.score ?? 0;
+        if (currentScore > 0) return true;
+      }
+    }
+
     return false;
   }
 
@@ -668,6 +862,10 @@ class Save implements ConsoleClass
     return data.favoriteSongs.contains(id);
   }
 
+  /**
+   * Add a song to the list of favorited songs.
+   * @param id The song ID to add.
+   */
   public function favoriteSong(id:String):Void
   {
     if (!isSongFavorited(id))
@@ -677,6 +875,10 @@ class Save implements ConsoleClass
     }
   }
 
+  /**
+   * Removes a song from the list of favorited songs.
+   * @param id The song ID to remove.
+   */
   public function unfavoriteSong(id:String):Void
   {
     if (isSongFavorited(id))
@@ -764,17 +966,20 @@ class Save implements ConsoleClass
 
   /**
    * If you set slot to `2`, it will load an independent save file from slot 2.
-   * @param slot
+   * @param slot The save slot to load.
    */
-  @:haxe.warning("-WDeprecated")
+  @:haxe.warning('-WDeprecated')
   static function loadFromSlot(slot:Int):Save
   {
     trace('[SAVE] Loading save from slot $slot...');
+
     FlxG.save.bind(Constants.SAVE_NAME + slot, Constants.SAVE_PATH);
+
     switch (FlxG.save.status)
     {
       case EMPTY:
         trace('[SAVE] Save data in slot ${slot} is empty, checking for legacy save data...');
+
         switch (Save.system.fetchLegacySaveData())
         {
           case None:
@@ -782,41 +987,91 @@ class Save implements ConsoleClass
             var gameSave:Save = new Save();
             FlxG.save.mergeData(gameSave.data, true);
             return gameSave;
+
           case Some(legacySaveData):
-            trace('[SAVE] Found legacy save data, converting...');
+            trace('[SAVE] Found legacy save data. Converting...');
+
             var gameSave = SaveDataMigrator.migrateFromLegacy(legacySaveData);
             FlxG.save.mergeData(gameSave.data, true);
             return gameSave;
         }
-      case ERROR(_): // DEPRECATED: Unused
-        return handleSaveDataError(slot);
-      case SAVE_ERROR(_):
-        return handleSaveDataError(slot);
-      case LOAD_ERROR(_):
-        return handleSaveDataError(slot);
+
       case BOUND(_, _):
-        trace('[SAVE] Loaded existing save data in slot ${slot}.');
+        trace('[SAVE] Loaded existing save data in slot $slot.');
+
         var gameSave = SaveDataMigrator.migrate(FlxG.save.data);
         FlxG.save.mergeData(gameSave.data, true);
         return gameSave;
+
+      case ERROR(msg):
+        trace('[SAVE] Encountered deprecated save error: $msg');
+        return handleSaveDataError(slot, 'Legacy save error: $msg');
+
+      case SAVE_ERROR(type):
+        var message:String = switch (type)
+        {
+          case STORAGE:
+            'There is not enough storage space to save the data.';
+
+          case ENCODING(exception):
+            trace('[SAVE] Parsing stack trace:\n${exception.stack}');
+            'Failed to encode the save data: ${exception.message}';
+        };
+
+        trace('[SAVE] Save error in slot $slot: $message');
+        return handleSaveDataError(slot, message);
+
+      case LOAD_ERROR(type):
+        var message:String = switch (type)
+        {
+          case INVALID_NAME(name, optionalMessage):
+            'Invalid save name "$name".' + (optionalMessage != null ? ' $optionalMessage' : '');
+
+          case INVALID_PATH(path, optionalMessage):
+            'Invalid save path "$path".' + (optionalMessage != null ? ' $optionalMessage' : '');
+
+          case IO(exception):
+            trace('[SAVE] I/O stack trace:\n${exception.stack}');
+            'An I/O error occurred while loading the save: ${exception.message}';
+
+          case PARSING(rawData, exception):
+            trace('[SAVE] Parsing stack trace:\n${exception.stack}');
+            'Failed to parse the save data: ${exception.message}' + '\nSave data length: ${rawData.length} characters.';
+        };
+
+        trace('[SAVE] Load error in slot $slot: $message');
+        return handleSaveDataError(slot, message);
     }
   }
 
   /**
-   * Call this when there is an error loading the save data in slot X.
+   * Handles save-loading failures by notifying the user and attempting
+   * to load the next available slot.
+   *
+   * @param slot The slot that failed.
+   * @param message A description of the failure.
    */
-  static function handleSaveDataError(slot:Int):Save
+  static function handleSaveDataError(slot:Int, message:String):Save
   {
     var msg = 'There was an error loading your save data in slot ${slot}.';
     msg += '\nPlease report this issue to the developers.';
-    funkin.util.WindowUtil.showError("Save Data Failure", msg);
+    msg += '\n\nReason: $message';
+
+    funkin.util.WindowUtil.showError('Save Data Failure', msg);
+
+    var nextSlot:Int = slot + 1;
+
     // Don't touch that slot anymore.
     // Instead, load the next available slot.
-    var nextSlot:Int = slot + 1;
     if (nextSlot > 1000) throw "End of save data slots. Can't load any more.";
+
     return loadFromSlot(nextSlot);
   }
 
+  /**
+   * A debug function.
+   * Search for, and print the contents of, bad save data in need of recovery.
+   */
   public static function debug_queryBadSaveData():Void
   {
     final RECOVERY_SLOT_START = 1000;
@@ -843,7 +1098,7 @@ class Save implements ConsoleClass
    * @param slot The slot number to check.
    * @return Whether the slot is not empty.
    */
-  @:haxe.warning("-WDeprecated")
+  @:haxe.warning('-WDeprecated')
   static function querySlot(slot:Int):Bool
   {
     var targetSaveData:FlxSave = new FlxSave();
@@ -852,7 +1107,7 @@ class Save implements ConsoleClass
     {
       case EMPTY:
         return false;
-      case ERROR(_): // DEPRECATED: Unused
+      case ERROR(_): // This value is deprecated.
         return false;
       case LOAD_ERROR(_):
         return false;
@@ -879,34 +1134,51 @@ class Save implements ConsoleClass
   }
 
   /**
-   * Serialize this Save into a JSON string.
+   * Serialize this Save object into a JSON string.
    * @param pretty Whether the JSON should be big ol string (false),
    *        or pretty printed formatted with tabs (true)
    * @return The JSON string.
    */
-  public function serializeJson(pretty:Bool = true):String
+  public function serialize(pretty:Bool = true,
+    ?params:json2object.JsonWriterParams):String
   {
-    var ignoreNullOptionals:Bool = true;
-    var writer = new json2object.JsonWriter<RawSaveData>(ignoreNullOptionals);
+    var writer = new json2object.JsonWriter<RawSaveData>(params ?? {
+      ignoreNullOptionals: true,
+      ignoreDefaults: true
+    });
     return writer.write(data, pretty ? ' ' : null);
   }
 
+  /**
+   * Set the version of the save data to the latest version.
+   */
   public function updateVersionToLatest():Void
   {
     this.data.version = Save.SAVE_DATA_VERSION;
   }
 
+  /**
+   * A debug function.
+   * Dump the current save data to a JSON file.
+   */
   public function debug_dumpSaveJsonSave():Void
   {
-    FileUtil.saveFile('Write save data as JSON...', haxe.io.Bytes.ofString(this.serializeJson()), [FileUtil.FILE_FILTER_JSON], null, null, './save.json');
+    FileUtil.saveFile('Write save data as JSON...', haxe.io.Bytes.ofString(this.serialize()), [FileUtil.FILE_FILTER_JSON], null, null, './save.json');
   }
 
+  /**
+   * A debug function.
+   * Print the current save data as JSON to the console.
+   */
   public function debug_dumpSaveJsonPrint():Void
   {
-    trace(this.serializeJson());
+    trace(this.serialize());
   }
 
   #if FEATURE_NEWGROUNDS
+  /**
+   * Save the current save data to the cloud on Newgrounds.
+   */
   public static function saveToNewgrounds():Void
   {
     if (_instance == null) return;
@@ -914,6 +1186,10 @@ class Save implements ConsoleClass
     funkin.api.newgrounds.NGSaveSlot.instance.save(_instance.data);
   }
 
+  /**
+   * Load the save data from the cloud on Newgrounds.
+   * @param onFinish The function to call when the save data has been loaded.
+   */
   public static function loadFromNewgrounds(onFinish:Void->Void):Void
   {
     trace('[SAVE] Loading Save Data from Newgrounds...');
@@ -999,16 +1275,38 @@ typedef RawSaveData =
   var optionsChartEditor:SaveDataChartEditorOptions;
 
   /**
-   * The user's preferences specific to the Stage Editor.
+   * The user's preferences for the removed Stage Editor.
+   * Nothing reads this anymore. It is kept so older saves that still have it parse cleanly.
    */
-  var optionsStageEditor:SaveDataStageEditorOptions;
+  var ?optionsStageEditor:SaveDataStageEditorOptions;
+
+  /**
+   * The user's preferences specific to the Camera Editor.
+   */
+  var optionsCameraEditor:SaveDataCameraEditorOptions;
+
+  /**
+   * The user's preferences specific to the Asset Editor.
+   */
+  var optionsAssetEditor:SaveDataAssetEditorOptions;
+
+  /**
+   * The user's preferences specific to the Quick Menu.
+   */
+  var optionsQuickMenu:SaveDataQuickMenuOptions;
 };
 
+/**
+ * Stores user preferences related to the user's use of external APIs.
+ */
 typedef SaveApiData =
 {
   var newgrounds:SaveApiNewgroundsData;
 }
 
+/**
+ * Stores user preferences related to the user's use of the Newgrounds API.
+ */
 typedef SaveApiNewgroundsData =
 {
   var sessionId:Null<String>;
@@ -1045,6 +1343,10 @@ typedef SaveHighScoresData =
   var songs:SaveScoreSongsData;
 };
 
+/**
+ * An anonymous structure containing options about the user's preferences for mods,
+ * and the values of custom options provided by mods.
+ */
 typedef SaveDataMods =
 {
   var enabledMods:Array<String>;
@@ -1084,6 +1386,9 @@ typedef SaveScoreData =
   var tallies:SaveScoreTallyData;
 }
 
+/**
+ * Contains all the user's tallies and judgements hit for a song score.
+ */
 typedef SaveScoreTallyData =
 {
   var sick:Int;
@@ -1164,6 +1469,12 @@ typedef SaveDataOptions =
   var hapticsIntensityMultiplier:Float;
 
   /**
+   * Controls scheme for the hitbox.
+   * @default `Arrows`
+   */
+  var controlsScheme:String;
+
+  /**
    * If enabled, the game will automatically pause when tabbing out.
    * @default `true`
    */
@@ -1174,6 +1485,18 @@ typedef SaveDataOptions =
    * @default `Off`
    */
   var vsyncMode:String;
+
+  /**
+   * If enabled, the game will NVIDIA's Reflex Low Latency on supported deviceson startup.
+   * @default `Off`
+   */
+  var nvReflex:String;
+
+  /**
+   * The graphics API the game will request on startup.
+   * @default `Auto`
+   */
+  var renderer:String;
 
   /**
    * If >0, the game will display a semi-opaque background under the notes.
@@ -1233,6 +1556,9 @@ typedef SaveDataOptions =
     };
 }
 
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the user's controls for different devices.
+ */
 typedef PlayerControlData =
 {
   var keyboard:SaveControlsData;
@@ -1240,6 +1566,9 @@ typedef PlayerControlData =
 }
 
 #if mobile
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to Mobile builds.
+ */
 typedef SaveDataMobileOptions =
 {
   /**
@@ -1249,16 +1578,17 @@ typedef SaveDataMobileOptions =
   var screenTimeout:Bool;
 
   /**
-   * Controls scheme for the hitbox.
-   * @default `Arrows`
-   */
-  var controlsScheme:String;
-
-  /**
    * If bought, the game will not show any ads.
    * @default `false`
    */
   var noAds:Bool;
+
+  /**
+   * The render multiplier on mobile, see `funkin.Preferences.renderScale`.
+   * Null means the user has not picked one, so it is detected from the device specs.
+   * @default `null`
+   */
+  var renderScale:Null<Int>;
 }
 #end
 
@@ -1341,7 +1671,7 @@ typedef SaveControlsData =
    * Keybind for advancing cutscenes.
    * @default `Z` and `Space` and `Enter`
    */
-  var ?CUTSCENE_ADVANCE:Array<Int>;
+  var ?CUTSCENE_NEXT:Array<Int>;
 
   /**
    * Keybind for increasing volume.
@@ -1393,10 +1723,40 @@ typedef SaveDataChartEditorOptions =
   var ?noteQuant:Int;
 
   /**
+   * Grid zoom level index in the Chart Editor.
+   * @default `6`
+   */
+  var ?zoomLevel:Int;
+
+  /**
    * Live input style in the Chart Editor.
-   * @default `ChartEditorLiveInputStyle.None`
+   * @default `ChartEditorLiveInputStyle.NumberKeys`
    */
   var ?chartEditorLiveInputStyle:ChartEditorLiveInputStyle;
+
+  /**
+   * Where the waveform is placed in the Chart Editor.
+   * @default `ChartEditorWaveformPos.Overlay`
+   */
+  var ?chartEditorWaveformPos:ChartEditorWaveformPos;
+
+  /**
+   * Show one instrumental waveform instead of the two vocal waveforms in the Chart Editor.
+   * @default `false`
+   */
+  var ?showInstrumentalWaveform:Bool;
+
+  /**
+   * Filter applied to the waveform overlay in the Chart Editor.
+   * @default `ChartEditorWaveformFilter.None`
+   */
+  var ?waveformFilter:ChartEditorWaveformFilter;
+
+  /**
+   * Strength of the waveform overlay filter in the Chart Editor, from 0 to 1.
+   * @default `0.5`
+   */
+  var ?waveformFilterStrength:Float;
 
   /**
    * Theme in the Chart Editor.
@@ -1415,6 +1775,66 @@ typedef SaveDataChartEditorOptions =
    * @default `true`
    */
   var ?showNoteKinds:Bool;
+
+  /**
+   * Show the difficulty heatmap over the grid in the Chart Editor.
+   * @default `false`
+   */
+  var ?showDifficultyHeatmap:Bool;
+
+  /**
+   * Show a reflection under the characters in transparent preview windows in the Chart Editor.
+   * @default `true`
+   */
+  var ?showPreviewReflections:Bool;
+
+  /**
+   * Show a line on every beat in the Chart Editor.
+   * @default `true`
+   */
+  var ?showBeatLines:Bool;
+
+  /**
+   * Shade every other beat darker in the Chart Editor.
+   * @default `false`
+   */
+  var ?showBeatShading:Bool;
+
+  /**
+   * Show a dim line on every snap of the current note snap in the Chart Editor.
+   * @default `true`
+   */
+  var ?showSnapLines:Bool;
+
+  /**
+   * Show a line at the cursor's snap in the Chart Editor.
+   * @default `true`
+   */
+  var ?showCursorLine:Bool;
+
+  /**
+   * Lay out the Chart Editor grid by time, so BPM changes don't change the scroll speed.
+   * @default `false`
+   */
+  var ?constantScroll:Bool;
+
+  /**
+   * How fast the Chart Editor grid scrolls with constant scroll on.
+   * @default `1.0`
+   */
+  var ?constantScrollSpeed:Float;
+
+  /**
+   * How large the Chart Editor is drawn, compared to one game pixel per screen pixel.
+   * @default `1.45`
+   */
+  var ?uiScale:Float;
+
+  /**
+   * How opaque the grid backing is in the Chart Editor, from 0 to 1.
+   * @default `0.92`
+   */
+  var ?gridBackingAlpha:Float;
 
   /**
    * Show Subtitles in the Chart Editor.
@@ -1459,6 +1879,30 @@ typedef SaveDataChartEditorOptions =
   var ?playtestResultsSettings:Bool;
 
   /**
+   * If true, playtesting doesn't end the song when you run out of health.
+   * @default `false`
+   */
+  var ?playtestPracticeMode:Bool;
+
+  /**
+   * If true, the computer plays the chart when playtesting.
+   * @default `false`
+   */
+  var ?playtestBotPlayMode:Bool;
+
+  /**
+   * If true, scripts tied to the song run when playtesting.
+   * @default `true`
+   */
+  var ?playtestSongScripts:Bool;
+
+  /**
+   * How close notes must be, in steps, to be highlighted as stacked in the Chart Editor. `0` means exactly the same time.
+   * @default `0.0`
+   */
+  var ?stackedNoteThreshold:Float;
+
+  /**
    * Theme music in the Chart Editor.
    * @default `true`
    */
@@ -1487,8 +1931,24 @@ typedef SaveDataChartEditorOptions =
    * @default `1.0`
    */
   var ?playbackSpeed:Float;
+
+  /**
+   * The ids of the items hidden from the Chart Editor's bottom bar, picked by right clicking it.
+   * @default `['playbarStepNum', 'playbarSelectedNotes', 'playbarSpeed']`
+   */
+  var ?hiddenPlaybarItems:Array<String>;
+
+  /**
+   * Whether the volume mixer bar above the Chart Editor's bottom bar is shown.
+   * @default `false`
+   */
+  var ?showPlaybarMixer:Bool;
 }
 
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the removed Stage Editor.
+ * Only kept so older saves still parse.
+ */
 typedef SaveDataStageEditorOptions =
 {
   // a lot of these things were copied from savedatacharteditoroptions
@@ -1519,10 +1979,11 @@ typedef SaveDataStageEditorOptions =
   var ?angleStep:Float;
 
   /**
-   * Theme in the Stage Editor.
-   * @default `StageEditorTheme.Light`
+   * Theme in the Stage Editor, either `Light` or `Dark`.
+   * This used to be a String backed enum abstract, so it is stored as a plain String.
+   * @default `Light`
    */
-  var ?theme:StageEditorTheme;
+  var ?theme:String;
 
   /**
    * The BF character ID used in testing stages.
@@ -1541,4 +2002,61 @@ typedef SaveDataStageEditorOptions =
    * @default dad
    */
   var ?dadChar:String;
+}
+
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the Asset Editor.
+ */
+typedef SaveDataAssetEditorOptions =
+{
+  /**
+   * Stage files opened or saved in the Asset Editor, newest first.
+   * @default `[]`
+   */
+  var ?previousStageFiles:Array<String>;
+}
+
+/**
+ * An anonymous structure containing all the user's options and preferences, specific to the Camera Editor.
+ */
+typedef SaveDataCameraEditorOptions =
+{
+  /**
+   * Whether the Camera Editor created a backup the last time it closed.
+   * Prompt the user to load it, then set this back to `false`.
+   * @default `false`
+   */
+  var ?hasBackup:Bool;
+
+  /**
+   * Previous files opened in the Camera Editor.
+   * @default `[]`
+   */
+  var ?previousFiles:Array<String>;
+
+  /**
+   * Theme in the Camera Editor.
+   * @default `ChartEditorTheme.Light`
+   */
+  var ?theme:ChartEditorTheme;
+
+  /**
+   * Whether the timeline zooms around the playhead rather than the cursor.
+   * @default `false`
+   */
+  var ?zoomToPlayhead:Bool;
+
+  /**
+   * Whether the camera preview is fitted to the viewport.
+   * @default `false`
+   */
+  var ?fitCameraToViewport:Bool;
+}
+
+typedef SaveDataQuickMenuOptions =
+{
+  /**
+   * Whether the user has been given the prompt for the 'tab' inactivity screen (as a tutorial) yet.
+   */
+  var ?firstRun:Bool;
 }

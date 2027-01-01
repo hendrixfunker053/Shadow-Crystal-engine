@@ -4,12 +4,20 @@ import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongData.SongEventData;
 import flixel.FlxState;
 import flixel.FlxSubState;
+import funkin.data.song.SongData.SongEventData;
+import funkin.data.song.SongData.SongNoteData;
+import funkin.play.Countdown.CountdownStep;
+import funkin.play.cutscene.dialogue.Conversation;
+import funkin.play.cutscene.Cutscene;
+import funkin.play.cutscene.CutsceneQueue;
+import funkin.play.notes.NoteDirection;
 import funkin.play.notes.NoteSprite;
 import funkin.play.notes.SustainTrail;
 import funkin.play.cutscene.dialogue.Conversation;
 import funkin.play.Countdown.CountdownStep;
 import funkin.play.notes.NoteDirection;
 import funkin.ui.freeplay.SongMenuItem;
+import funkin.play.scoring.Scoring.ScoringRank;
 import openfl.events.KeyboardEvent;
 
 /**
@@ -17,6 +25,8 @@ import openfl.events.KeyboardEvent;
  * It can be used to identify the type of event called, store data, and cancel event propagation.
  */
 @:nullSafety
+@:build(funkin.util.macro.ScriptEventPoolMacro.buildPool())
+@:autoBuild(funkin.util.macro.ScriptEventPoolMacro.buildPool())
 class ScriptEvent
 {
   /**
@@ -40,6 +50,13 @@ class ScriptEvent
    * Whether the event has been canceled by one of the scripts that received it.
    */
   public var eventCanceled(default, null):Bool;
+
+  /**
+   * Whether the event has been used in the pool.
+   * In certain cases, such as when switching states in `onStateChangeBegin`, multiple of the same events would be needed,
+   * and this variable signified whether another event instance should be created.
+   */
+  public var isInUse(default, null):Bool = false;
 
   public function new(type:ScriptEventType, cancelable:Bool = false):Void
   {
@@ -76,6 +93,14 @@ class ScriptEvent
   public function stopPropagation():Void
   {
     shouldPropagate = false;
+  }
+
+  /**
+   * Make this event reusable in the pool.
+   */
+  public function finish():Void
+  {
+    isInUse = false;
   }
 
   public function toString():String
@@ -158,8 +183,14 @@ class HitNoteScriptEvent extends NoteScriptEvent
    */
   public var doesNotesplash:Bool = false;
 
-  public function new(note:NoteSprite, healthChange:Float, score:Float, judgement:String, isComboBreak:Bool, comboCount:Int = 0, hitDiff:Float = 0,
-      doesNotesplash:Bool = false):Void
+  public function new(note:NoteSprite,
+    healthChange:Float,
+    score:Float,
+    judgement:String,
+    isComboBreak:Bool,
+    comboCount:Int = 0,
+    hitDiff:Float = 0,
+    doesNotesplash:Bool = false):Void
   {
     super(NOTE_HIT, note, healthChange, comboCount, true);
     this.score = score;
@@ -171,8 +202,22 @@ class HitNoteScriptEvent extends NoteScriptEvent
 
   override public function toString():String
   {
-    return 'HitNoteScriptEvent(note=' + note + ', comboCount=' + comboCount + ', judgement=' + judgement + ', score=' + score + ', isComboBreak='
-      + isComboBreak + ', hitDiff=' + hitDiff + ', doesNotesplash=' + doesNotesplash + ')';
+    return
+      'HitNoteScriptEvent(note='
+      + note
+      + ', comboCount='
+      + comboCount
+      + ', judgement='
+      + judgement
+      + ', score='
+      + score
+      + ', isComboBreak='
+      + isComboBreak
+      + ', hitDiff='
+      + hitDiff
+      + ', doesNotesplash='
+      + doesNotesplash
+      + ')';
   }
 }
 
@@ -257,8 +302,13 @@ class HoldNoteScriptEvent extends NoteScriptEvent
    */
   public var doesNotesplash:Bool = false;
 
-  public function new(type:ScriptEventType, holdNote:SustainTrail, healthChange:Float, score:Float, isComboBreak:Bool, comboCount:Int = 0,
-      cancelable:Bool = false):Void
+  public function new(type:ScriptEventType,
+    holdNote:SustainTrail,
+    healthChange:Float,
+    score:Float,
+    isComboBreak:Bool,
+    comboCount:Int = 0,
+    cancelable:Bool = false):Void
   {
     super(type, null, healthChange, comboCount, true);
     this.holdNote = holdNote;
@@ -292,6 +342,76 @@ class SongEventScriptEvent extends ScriptEvent
   override public function toString():String
   {
     return 'SongEventScriptEvent(event=' + eventData + ')';
+  }
+}
+
+/**
+ * A custom event that gives a progress value.
+ */
+class CustomEventScriptEvent extends ScriptEvent
+{
+  public var eventData(default, null):funkin.data.song.SongData.SongEventData;
+  public var name(default, null):String;
+  public var progress(default, null):Float;
+  public var eased(default, null):Float;
+  public var elapsedMs(default, null):Float;
+  public var durationMs(default, null):Float;
+
+  /**
+   * At 0%.
+   */
+  public var isFirst(default, null):Bool;
+
+  /**
+   * At 100%.
+   */
+  public var isLast(default, null):Bool;
+
+  public var isReplay(default, null):Bool;
+
+  public function new(eventData:funkin.data.song.SongData.SongEventData,
+    progress:Float,
+    eased:Float,
+    elapsedMs:Float,
+    durationMs:Float,
+    isFirst:Bool,
+    isLast:Bool,
+    isReplay:Bool):Void
+  {
+    super(CUSTOM_EVENT, false);
+    this.eventData = eventData;
+    this.name = funkin.play.event.CustomSongEvent.nameOf(eventData);
+    this.progress = progress;
+    this.eased = eased;
+    this.elapsedMs = elapsedMs;
+    this.durationMs = durationMs;
+    this.isFirst = isFirst;
+    this.isLast = isLast;
+    this.isReplay = isReplay;
+  }
+
+  public function ease(value:Float):Float
+  {
+    return funkin.play.event.CustomSongEvent.easeOf(eventData)(Math.min(1, Math.max(0, value)));
+  }
+
+  public function seekAnimation(sprite:Null<flixel.FlxSprite>):Bool
+  {
+    var anim:Null<flixel.animation.FlxAnimation> = sprite?.animation?.curAnim;
+    if (anim == null || anim.numFrames <= 0) return false;
+    var frame:Int = Std.int(elapsedMs / 1000 * anim.frameRate);
+    if (!anim.looped && frame >= anim.numFrames)
+    {
+      anim.finish();
+      return true;
+    }
+    anim.curFrame = anim.looped ? frame % anim.numFrames : frame;
+    return false;
+  }
+
+  override public function toString():String
+  {
+    return 'CustomEventScriptEvent(name=$name, progress=$progress, replay=$isReplay)';
   }
 }
 
@@ -380,15 +500,62 @@ class DialogueScriptEvent extends ScriptEvent
    */
   public var conversation(default, null):Conversation;
 
-  public function new(type:ScriptEventType, conversation:Conversation, cancelable:Bool = true):Void
+  public var typing(default, null):Bool;
+
+  public function new(type:ScriptEventType, conversation:Conversation, typing:Bool = false, cancelable:Bool = true):Void
   {
     super(type, cancelable);
     this.conversation = conversation;
+    this.typing = typing;
   }
 
   override public function toString():String
   {
-    return 'DialogueScriptEvent(type=$type, conversation=$conversation)';
+    return 'DialogueScriptEvent(type=$type, conversation=$conversation, typing=$typing)';
+  }
+}
+
+/**
+ * An event that is fired during a cutscene.
+ */
+class CutsceneScriptEvent extends ScriptEvent
+{
+  /**
+   * The cutscene being referenced by the event.
+   */
+  public var cutscene(default, null):Cutscene;
+
+  public function new(type:ScriptEventType, cutscene:Cutscene, cancelable:Bool = true):Void
+  {
+    super(type, cancelable);
+    this.cutscene = cutscene;
+  }
+
+  override public function toString():String
+  {
+    return 'CutsceneScriptEvent(type=$type, cutscene=$cutscene)';
+  }
+}
+
+/**
+ * An event that is fired during a cutscene queue.
+ */
+class CutsceneQueueScriptEvent extends ScriptEvent
+{
+  /**
+   * The queue being referenced by the event.
+   */
+  public var queue(default, null):CutsceneQueue;
+
+  public function new(type:ScriptEventType, queue:CutsceneQueue, cancelable:Bool = true):Void
+  {
+    super(type, cancelable);
+    this.queue = queue;
+  }
+
+  override public function toString():String
+  {
+    return 'CutsceneQueueScriptEvent(type=$type, cutscene=$queue)';
   }
 }
 
@@ -400,17 +567,17 @@ class KeyboardInputScriptEvent extends ScriptEvent
   /**
    * The associated keyboard event.
    */
-  public var event(default, null):KeyboardEvent;
+  public var keyEvent(default, null):KeyboardEvent;
 
-  public function new(type:ScriptEventType, event:KeyboardEvent):Void
+  public function new(type:ScriptEventType, keyEvent:KeyboardEvent):Void
   {
     super(type, false);
-    this.event = event;
+    this.keyEvent = keyEvent;
   }
 
   override public function toString():String
   {
-    return 'KeyboardInputScriptEvent(type=' + type + ', event=' + event + ')';
+    return 'KeyboardInputScriptEvent(type=' + type + ', event=' + keyEvent + ')';
   }
 }
 
@@ -555,12 +722,18 @@ class CapsuleScriptEvent extends ScriptEvent
    */
   public var variationId(default, null):String;
 
-  public function new(type:ScriptEventType, capsule:SongMenuItem, difficultyId:String, variationId:String):Void
+  /**
+   * The rank achieved on the selected song.
+   */
+  public var rank(default, null):ScoringRank;
+
+  public function new(type:ScriptEventType, capsule:SongMenuItem, difficultyId:String, variationId:String, ?rank:ScoringRank):Void
   {
     super(type, false);
     this.capsule = capsule;
     this.difficultyId = difficultyId;
     this.variationId = variationId;
+    this.rank = rank;
   }
 
   override public function toString():String
