@@ -52,7 +52,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: slice.tar
-          key: slice-${{ steps.key.outputs.assets }}-${{ hashFiles('vslice_engine/**', '.github/scripts/shadowslice_re*.py', '.github/scripts/shadowslice_ro*.py', '.github/workflows/main.yml') }}
+          key: slice-${{ steps.key.outputs.assets }}-${{ hashFiles('vslice_engine/**', '.github/scripts/shadowslice_re*.py', '.github/scripts/shadowslice_ro*.py') }}
 
       - name: Preparar V-Slice assets
         working-directory: .
@@ -308,6 +308,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -o pipefail
+          mkdir -p ~/.gradle; echo "org.gradle.jvmargs=-Xmx4g" >> ~/.gradle/gradle.properties
 
           if ! haxelib run lime build android -D officialBuild $SIGNING_FLAG 2>&1 | tee compile.log; then
             grep -n -i -E "error|failed|exception" compile.log | tail -n 40 > errors.log || true
