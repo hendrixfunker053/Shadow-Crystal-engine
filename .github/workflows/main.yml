@@ -54,18 +54,6 @@ jobs:
           path: slice.tar
           key: slice-${{ steps.key.outputs.assets }}-${{ hashFiles('vslice_engine/**', '.github/scripts/shadowslice_re*.py', '.github/scripts/shadowslice_ro*.py', '.github/workflows/main.yml') }}
 
-      - name: Cache de compilacion C++ de Shadow Slice
-        if: steps.slice.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: ~/.hxcpp_cache
-          key: hxcpp-slice-${{ github.sha }}
-          restore-keys: hxcpp-slice-
-
-      - name: Activar cache de hxcpp
-        if: steps.slice.outputs.cache-hit != 'true'
-        run: echo "HXCPP_COMPILE_CACHE=$HOME/.hxcpp_cache" >> "$GITHUB_ENV"
-
       - name: Preparar V-Slice assets
         if: steps.slice.outputs.cache-hit != 'true'
         working-directory: .
