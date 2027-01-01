@@ -1,14 +1,23 @@
 package Hendrix.shadowslice.fnf;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.os.Build;
+import android.widget.Toast;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import org.haxe.vslice.extension.Extension;
 
@@ -16,6 +25,41 @@ import org.haxe.vslice.extension.Extension;
 public class ShadowSliceActivity extends MainActivity
 {
 	private static final String DIR = "shadowslice_libs/arm64-v8a";
+
+	/** Diagnostico: si el arranque anterior murio, copia su registro al portapapeles. */
+	private void copyLastCrash()
+	{
+		if (Build.VERSION.SDK_INT < 30) return;
+		try
+		{
+			ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+			for (ApplicationExitInfo info : am.getHistoricalProcessExitReasons(getPackageName(), 0, 20))
+			{
+				if (!info.getProcessName().endsWith(":shadowslice")) continue;
+
+				StringBuilder log = new StringBuilder("SHADOW SLICE salida: motivo=" + info.getReason()
+					+ " estado=" + info.getStatus() + " " + info.getDescription() + "\n");
+				String pid = String.valueOf(info.getPid());
+				java.lang.Process logcat = new ProcessBuilder("logcat", "-d", "-v", "brief", "--pid=" + pid).start();
+				try (BufferedReader reader = new BufferedReader(new InputStreamReader(logcat.getInputStream())))
+				{
+					String line;
+					while ((line = reader.readLine()) != null) log.append(line).append('\n');
+				}
+
+				// El final es lo que importa
+				String text = log.length() > 12000 ? log.substring(0, 300) + "\n...\n" + log.substring(log.length() - 11500) : log.toString();
+				ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+				clipboard.setPrimaryClip(ClipData.newPlainText("Shadow Slice", text));
+				Toast.makeText(this, "Registro del error copiado: pegalo en el chat", Toast.LENGTH_LONG).show();
+				return;
+			}
+		}
+		catch (Exception e)
+		{
+			Log.e("ShadowSlice", "No se pudo leer el registro", e);
+		}
+	}
 
 	/** Se llama desde Haxe: abre Shadow Crystal y cierra este proceso. */
 	public static void backToShadowCrystal()
@@ -36,13 +80,21 @@ public class ShadowSliceActivity extends MainActivity
 	@Override
 	public void loadLibraries()
 	{
+		copyLastCrash(); // antes de cargar nada, por si vuelve a caerse
 		try
 		{
 			long stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
 			File out = new File(getNoBackupFilesDir(), "shadowslice_libs_" + stamp);
 			out.mkdirs();
 
-			for (String name : getLibraries())
+			// Primero las dependencias: si no, Android toma el libc++_shared de Shadow Crystal
+			java.util.List<String> order = new java.util.ArrayList<>(java.util.Arrays.asList(getLibraries()));
+			for (String dependency : new String[] {"vlc", "c++_shared"})
+			{
+				if (order.remove(dependency)) order.add(0, dependency);
+			}
+
+			for (String name : order)
 			{
 				String file = "lib" + name + ".so";
 				File target = new File(out, file);
