@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Uso: shadowslice_merge.py <proyecto Gradle de Slice> <proyecto Gradle de Shadow Crystal>"""
-import glob, os, re, shutil, sys
+import glob, os, re, shutil, subprocess, sys
 S, H = sys.argv[1], sys.argv[2]
 HERE = os.path.dirname(os.path.abspath(__file__))
 main = os.path.join(H, 'app/src/main')
@@ -24,6 +24,17 @@ for need in ('liblime.so', 'libApplicationMain.so'):
     assert need in libs, f'falta {need}: {list(libs)}'
 for name, f in libs.items():
     copy(f, f'{main}/assets/shadowslice_libs/arm64-v8a/{name}')
+
+# 2b. Nombre interno (SONAME) igual al del archivo: asi el dlopen("liblime.so") que hace
+# Haxe encuentra la libreria de Slice ya cargada y no la de Shadow Crystal
+if not shutil.which('patchelf'):
+    subprocess.run('sudo apt-get update && sudo apt-get install -y patchelf', shell=True, check=True)
+for name in libs:
+    so = f'{main}/assets/shadowslice_libs/arm64-v8a/{name}'
+    old = subprocess.run(['patchelf', '--print-soname', so], capture_output=True, text=True, check=True).stdout.strip()
+    print(f'SONAME {name}: antes="{old}"')
+    if old != name:
+        subprocess.run(['patchelf', '--set-soname', name, so], check=True)
 
 # 3. Assets
 src = f'{S}/app/src/main/assets'
