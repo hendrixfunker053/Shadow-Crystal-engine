@@ -311,6 +311,7 @@ jobs:
 
           if ! haxelib run lime build android -D officialBuild $SIGNING_FLAG 2>&1 | tee compile.log; then
             grep -n -i -E "error|failed|exception" compile.log | tail -n 40 > errors.log || true
+            df -h .; (cd export/release/android/bin; ./gradlew :app:packageRelease --stacktrace 2>&1 | grep -A3 "Caused by" | tail -n 40) || true
 
             echo "::error title=lime build android (errors)::$(sed 's/%/%25/g' errors.log | awk '{printf "%s%%0A", $0}')"
 
