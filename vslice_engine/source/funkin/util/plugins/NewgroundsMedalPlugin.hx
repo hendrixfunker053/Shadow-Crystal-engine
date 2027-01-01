@@ -182,4 +182,15 @@ class NewgroundsMedalPlugin extends FlxTypedContainer<FlxBasic> implements Conso
       instance.medalQueue.push(playMedal);
   }
 }
+#else
+/**
+ * Sin Newgrounds en este APK: clase vacia para que los mods que la importan puedan cargar.
+ */
+@:keep
+class NewgroundsMedalPlugin
+{
+  public static var instance:Null<NewgroundsMedalPlugin> = null;
+
+  public function new() {}
+}
 #end
