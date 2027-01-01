@@ -311,6 +311,27 @@ jobs:
             echo "ANDROID_KEYSTORE_BASE64 secret not found, using debug keystore"
           fi
 
+      - name: Fuentes de la pantalla de carga
+        run: |
+          rm -rf /tmp/fa && git init -q /tmp/fa
+          git -C /tmp/fa remote add origin https://github.com/FunkinCrew/funkin.assets.git
+          git -C /tmp/fa sparse-checkout set ui/fonts
+          git -C /tmp/fa fetch -q --depth 1 --filter=blob:none origin 265ad80256b03f00132c2cfd2c3b347aeeb88b2d
+          git -C /tmp/fa checkout -q FETCH_HEAD
+          ls /tmp/fa/ui/fonts
+          mkdir -p assets/fonts/preloader
+          copy() {
+            for pattern in "${@:2}"; do
+              FILE=$(find /tmp/fa/ui/fonts -type f -iname "$pattern" | sort | head -n 1)
+              if [ -n "$FILE" ]; then cp "$FILE" "assets/fonts/preloader/$1.ttf"; return; fi
+            done
+            echo "::warning::Falta la fuente $1"
+          }
+          copy ds-digital '*ds*digib*.ttf' '*ds*digi*.ttf'
+          copy quantico 'quantico-regular*.ttf' 'quantico*.ttf'
+          copy inconsolata-bold 'inconsolata*-bold.ttf' 'inconsolata*bold*.ttf' 'inconsolata*.ttf'
+          copy inconsolata-black 'inconsolata*black*.ttf' 'inconsolata*.ttf'
+
       - name: Build Shadow Crystal Android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

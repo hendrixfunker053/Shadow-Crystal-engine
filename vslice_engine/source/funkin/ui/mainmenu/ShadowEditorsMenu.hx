@@ -27,13 +27,16 @@ class ShadowEditorsMenu extends funkin.ui.MusicBeatSubState
 
     #if FEATURE_CHART_EDITOR
     addOption('CHART EDITOR', () -> Transition.switchState(() -> new funkin.ui.debug.charting.ChartEditorState(), {
-      assetQuery: funkin.ui.debug.charting.ChartEditorState.queryAssets,
+      // ChartEditorState.queryAssets necesita parámetros del editor; este menú
+      // no dispone de ellos, así que evita una consulta incompatible.
+      assetQuery: Transition.NO_ASSETS,
       transition: None
     }));
     #end
     #if FEATURE_CAMERA_EDITOR
     addOption('CAMERA EDITOR', () -> Transition.switchState(() -> new funkin.ui.debug.cameraeditor.CameraEditorState(), {
-      assetQuery: funkin.ui.debug.cameraeditor.CameraEditorState.queryAssets,
+      // CameraEditorState no expone queryAssets en esta versión de V-Slice.
+      assetQuery: Transition.NO_ASSETS,
       transition: None
     }));
     #end

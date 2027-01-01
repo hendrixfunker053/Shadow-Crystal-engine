@@ -48,8 +48,8 @@ class EditorTouchPlugin extends FlxBasic
   {
     FlxG.stage.__mouseX = x;
     FlxG.stage.__mouseY = y;
-    var event:MouseEvent = new MouseEvent(type, true, false, x, y);
-    event.delta = delta;
+    // MouseEvent.delta es de solo lectura: debe establecerse desde el constructor.
+    var event:MouseEvent = new MouseEvent(type, true, false, x, y, null, false, false, false, false, delta);
     FlxG.stage.dispatchEvent(event);
   }
 

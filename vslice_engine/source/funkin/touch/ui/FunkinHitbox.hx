@@ -565,8 +565,22 @@ class FunkinHitbox extends FlxTypedSpriteGroup<FunkinHint>
     @:privateAccess
     @:nullSafety(Off)
     {
-      hint.frames = funkin.assets.Assets.getSparrowAtlas(noteStyle.getStrumlineAssetPath());
-      FlxAnimationUtil.addAtlasAnimations(hint, noteStyle.getStrumlineAnimationData(noteDirection));
+      // Igual que StrumlineNote: el note style puede ser sparrow o animate atlas
+      if (noteStyle.getStrumlineRenderType() == 'animateatlas')
+      {
+        hint.loadTextureAtlas(noteStyle.getStrumlineAssetPathRaw(), null, cast noteStyle.getStrumlineAtlasSettings());
+        FlxAnimationUtil.addTextureAtlasAnimations(hint, noteStyle.getStrumlineAnimationData(noteDirection));
+      }
+      else
+      {
+        hint.loadSparrow(noteStyle.getStrumlineAssetPathRaw());
+        FlxAnimationUtil.addAtlasAnimations(hint, noteStyle.getStrumlineAnimationData(noteDirection));
+      }
+
+      final strumScale:Float = noteStyle.getStrumlineScale();
+      hint.scale.set(strumScale, strumScale);
+      hint.updateHitbox();
+      hint.setSize(width, height);
     }
 
     hint.animation.play('static', true);
