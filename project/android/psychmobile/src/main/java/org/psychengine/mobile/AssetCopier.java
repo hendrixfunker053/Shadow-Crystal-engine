@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import org.haxe.extension.Extension;
 
 public class AssetCopier
@@ -27,6 +30,7 @@ public class AssetCopier
 	private static final AtomicInteger failed = new AtomicInteger();
 	private static final AtomicInteger skipped = new AtomicInteger();
 	private static volatile String current = "";
+	private static volatile ZipFile apk = null;
 	private static final List<String> failures = new ArrayList<String>();
 
 	public static boolean isRunning() { return running; }
@@ -77,6 +81,7 @@ public class AssetCopier
 					List<String> files = new ArrayList<String>();
 					for (String root : ROOTS) collect(manager, root, files);
 					total = files.size();
+					apk = new ZipFile(context.getApplicationInfo().sourceDir);
 
 					final ConcurrentLinkedQueue<String> queue = new ConcurrentLinkedQueue<String>(files);
 					final File base = new File(destination);
@@ -109,6 +114,11 @@ public class AssetCopier
 					for (Thread worker : workers) worker.join();
 				}
 				catch (Exception e) {}
+				if (apk != null)
+				{
+					try { apk.close(); } catch (IOException e) {}
+					apk = null;
+				}
 				current = "";
 				running = false;
 				finished = true;
@@ -173,11 +183,35 @@ public class AssetCopier
 		}
 	}
 
-	private static boolean upToDate(AssetManager manager, String path, File target, long installTime)
+	/** Ya copiado si existe y es identico al del APK, aunque venga de una instalacion anterior. */
+	private static boolean upToDate(AssetManager manager, String path, File target, long installTime, byte[] buffer)
 	{
-		if (!target.exists() || installTime <= 0 || target.lastModified() < installTime) return false;
-		long length = assetLength(manager, path);
-		return length < 0 || length == target.length();
+		if (!target.exists()) return false;
+		boolean recent = installTime > 0 && target.lastModified() >= installTime;
+
+		ZipEntry entry = apk == null ? null : apk.getEntry("assets/" + path);
+		if (entry == null)
+		{
+			long length = assetLength(manager, path);
+			return recent && (length < 0 || length == target.length());
+		}
+		if (entry.getSize() != target.length()) return false;
+		if (recent) return true;
+
+		// Copiado por una version anterior: se compara el contenido (CRC) sin reescribirlo
+		try (InputStream input = new java.io.FileInputStream(target))
+		{
+			CRC32 crc = new CRC32();
+			int read;
+			while ((read = input.read(buffer)) != -1) crc.update(buffer, 0, read);
+			if (crc.getValue() != entry.getCrc()) return false;
+		}
+		catch (IOException e)
+		{
+			return false;
+		}
+		target.setLastModified(System.currentTimeMillis());
+		return true;
 	}
 
 	private static boolean copyWithRetry(AssetManager manager, String path, File target, long installTime, byte[] buffer)
@@ -187,7 +221,7 @@ public class AssetCopier
 			skipped.incrementAndGet();
 			return true;
 		}
-		if (upToDate(manager, path, target, installTime))
+		if (upToDate(manager, path, target, installTime, buffer))
 		{
 			skipped.incrementAndGet();
 			return true;

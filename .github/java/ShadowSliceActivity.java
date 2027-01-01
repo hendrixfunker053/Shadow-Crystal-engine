@@ -87,6 +87,19 @@ public class ShadowSliceActivity extends MainActivity
 			File out = new File(getNoBackupFilesDir(), "shadowslice_libs_" + stamp);
 			out.mkdirs();
 
+			// Borra las librerias que dejaron instalaciones anteriores
+			File[] previous = getNoBackupFilesDir().listFiles();
+			if (previous != null)
+			{
+				for (File dir : previous)
+				{
+					if (!dir.getName().startsWith("shadowslice_libs_") || dir.equals(out)) continue;
+					File[] old = dir.listFiles();
+					if (old != null) for (File file : old) file.delete();
+					dir.delete();
+				}
+			}
+
 			// Primero las dependencias: si no, Android toma el libc++_shared de Shadow Crystal
 			java.util.List<String> order = new java.util.ArrayList<>(java.util.Arrays.asList(getLibraries()));
 			for (String dependency : new String[] {"vlc", "c++_shared"})
