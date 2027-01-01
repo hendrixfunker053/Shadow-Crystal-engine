@@ -1070,9 +1070,9 @@ class Project extends HXProject
     // Should be true only on desktop builds.
     // Debug editors aren't built to work on web or mobile right now.
     FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
-    FEATURE_CHART_EDITOR.apply(this, !(isWeb() || isMobile()));
-    FEATURE_CAMERA_EDITOR.apply(this, !(isWeb() || isMobile()));
-    FEATURE_ASSET_EDITOR.apply(this, !(isWeb() || isMobile()));
+    FEATURE_CHART_EDITOR.apply(this, !isWeb());
+    FEATURE_CAMERA_EDITOR.apply(this, !isWeb());
+    FEATURE_ASSET_EDITOR.apply(this, !isWeb());
     FEATURE_HAXEUI.apply(this, FEATURE_CHART_EDITOR.isEnabled(this) || FEATURE_CAMERA_EDITOR.isEnabled(this) || FEATURE_ASSET_EDITOR.isEnabled(this));
 
     // Should be true except on web builds (some asset stuff breaks it)

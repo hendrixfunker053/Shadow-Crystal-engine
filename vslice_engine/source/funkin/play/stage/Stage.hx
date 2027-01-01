@@ -466,6 +466,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     boppers.push(bopper);
     this.addProp(bopper, name);
     bopper.name = name;
+    // Low Quality: no se dibujan los adornos animados del fondo
+    if (funkin.Preferences.lowQuality) bopper.visible = false;
   }
 
   /**
@@ -507,6 +509,8 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
    */
   public function setShader(shader:FlxShader):Void
   {
+    if (!funkin.Preferences.shaders) return;
+
     forEachAlive(function(prop:FlxSprite)
     {
       prop.shader = shader;

@@ -2299,6 +2299,7 @@ class PlayState extends MusicBeatSubState
     camPause.bgColor.alpha = 0; // Show the game scene behind the camera.
     camTransition.bgColor.alpha = 0;
 
+    camGame.filtersEnabled = Preferences.shaders;
     FlxG.cameras.reset(camGame);
     FlxG.cameras.add(camHUD, false);
     FlxG.cameras.add(camCutscene, false);

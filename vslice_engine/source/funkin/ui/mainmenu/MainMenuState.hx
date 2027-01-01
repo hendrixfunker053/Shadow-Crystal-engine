@@ -302,6 +302,22 @@ class MainMenuState extends MusicBeatState
       });
     }
 
+    #if FEATURE_CHART_EDITOR
+    // Boton de editores (sprite de Shadow Crystal, lo copia el workflow)
+    editorsButton = new FlxSprite(16, 50);
+    var editorsImage = NewPaths.image('ui/shadow-editors');
+    if (Assets.assetExists(editorsImage))
+    {
+      editorsButton.loadGraphic(editorsImage.toFlxGraphicAsset());
+      editorsButton.scale.set(0.6, 0.6);
+      editorsButton.updateHitbox();
+    }
+    else
+      editorsButton.makeGraphic(120, 120, FlxColor.GRAY);
+    editorsButton.scrollFactor.set();
+    add(editorsButton);
+    #end
+
     resetCamStuff();
 
     // reset camera when debug menu is closed
@@ -420,6 +436,21 @@ class MainMenuState extends MusicBeatState
   }
 
   var buttonGrp:Array<FlxSprite> = [];
+  var editorsButton:Null<FlxSprite> = null;
+
+  function checkEditorsButton():Void
+  {
+    if (editorsButton == null || !canInteract) return;
+
+    var tapped:Bool = FlxG.mouse.justPressed && FlxG.mouse.overlaps(editorsButton, FlxG.camera);
+    for (touch in FlxG.touches.list)
+      if (touch.justPressed && touch.overlaps(editorsButton, FlxG.camera)) tapped = true;
+    if (!tapped) return;
+
+    persistentUpdate = false;
+    uiStateMachine.transition(Interacting);
+    openSubState(new ShadowEditorsMenu());
+  }
 
   function createMenuButtion(name:String, atlas:String, callback:Void->Void):Void
   {
@@ -568,6 +599,7 @@ class MainMenuState extends MusicBeatState
       FlxG.sound.music.volume += 0.5 * elapsed;
     }
     handleInputs();
+    checkEditorsButton();
 
     if (menuItems != null) menuItems.busy = !canInteract;
 

@@ -221,6 +221,7 @@ class InitState extends FlxState
       // that receive update events regardless of the current state.
       // TODO: Move scripted Module behavior to a Flixel plugin.
       FlxG.plugins.drawOnTop = true;
+      funkin.util.plugins.EditorTouchPlugin.initialize();
       #if FEATURE_DEBUG_FUNCTIONS
       funkin.util.plugins.MemoryGCPlugin.initialize();
       #end
@@ -275,7 +276,7 @@ class InitState extends FlxState
 
   function onGainFocus():Void
   {
-    #if !mobile
+    #if !web
     if (Preferences.unlockedFramerate)
     {
       FlxG.updateFramerate = 0;

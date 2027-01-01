@@ -28,10 +28,10 @@ class MobileSettingsSubState extends BaseOptionsMenu
 		addOption(option);
 
 		var option:Option = new Option('Hitbox Mode:',
-			'Four Lanes: the screen is split into four touch lanes.\nArrows: tap the arrows at the bottom of the screen, opponent notes are hidden.',
+			'Control schemes from Shadow Slice. Arrows: tap the arrows, opponent notes are hidden.\nDouble Thumb: one set of controls for each thumb.',
 			'hitboxMode',
 			STRING,
-			['Four Lanes', 'Arrows']);
+			mobile.ControlScheme.LIST);
 		addOption(option);
 		#end
 

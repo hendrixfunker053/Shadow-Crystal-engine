@@ -66,6 +66,16 @@ jobs:
           rm -rf vslice_engine/assets/.git
           test -d vslice_engine/assets/ui/editors/chart-editor
 
+      - name: Copiar sprite de editores de Shadow Crystal
+        if: steps.slice.outputs.cache-hit != 'true'
+        run: |
+          SPRITE=$(find ../assets ../vslice_assets -name editorButton.png | head -n 1)
+          if [ -n "$SPRITE" ]; then
+            cp "$SPRITE" assets/ui/shadow-editors.png
+          else
+            echo "::warning::No se encontro editorButton.png"
+          fi
+
       - name: Descargar art
         if: steps.slice.outputs.cache-hit != 'true'
         run: |

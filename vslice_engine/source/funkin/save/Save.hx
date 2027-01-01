@@ -152,6 +152,9 @@ class Save implements ConsoleClass implements ISerializable
         hapticsMode: 'All',
         hapticsIntensityMultiplier: 1,
         controlsScheme: FunkinHitboxControlSchemes.Arrows,
+        shaders: true,
+        lowQuality: false,
+        antialiasing: true,
         autoPause: true,
         vsyncMode: 'Off',
         nvReflex: 'Off',
@@ -1473,6 +1476,15 @@ typedef SaveDataOptions =
    * @default `Arrows`
    */
   var controlsScheme:String;
+
+  /** Shaders de escenario y filtros de camara. */
+  var ?shaders:Bool;
+
+  /** Oculta adornos del escenario y efectos de notas. */
+  var ?lowQuality:Bool;
+
+  /** Suavizado de sprites. */
+  var ?antialiasing:Bool;
 
   /**
    * If enabled, the game will automatically pause when tabbing out.

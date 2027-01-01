@@ -40,12 +40,6 @@ class Preferences
   {
     #if web
     return 60;
-    #elseif mobile
-    var refreshRate:Int = FlxG.stage.window.displayMode.refreshRate;
-
-    if (refreshRate < 60) refreshRate = 60;
-
-    return refreshRate;
     #else
     return Save?.instance?.options?.framerate ?? 60;
     #end
@@ -55,12 +49,6 @@ class Preferences
   {
     #if web
     return 60;
-    #elseif mobile
-    var refreshRate:Int = FlxG.stage.window.displayMode.refreshRate;
-
-    if (refreshRate < 60) refreshRate = 60;
-
-    return refreshRate;
     #else
     var save:Save = Save.instance;
     save.options.framerate = value;
@@ -570,7 +558,7 @@ class Preferences
 
   static function get_unlockedFramerate():Bool
   {
-    #if (mobile || web)
+    #if web
     return false;
     #else
     return Save?.instance?.options?.unlockedFramerate ?? false;
@@ -579,7 +567,7 @@ class Preferences
 
   static function set_unlockedFramerate(value:Bool):Bool
   {
-    #if (mobile || web)
+    #if web
     return false;
     #else
     if (value != Save.instance.options.unlockedFramerate)
@@ -738,7 +726,7 @@ class Preferences
 
   static function toggleFramerateCap(unlocked:Bool):Void
   {
-    #if !(mobile || web)
+    #if !web
     FlxG.drawFramerate = unlocked ? 0 : framerate;
     FlxG.updateFramerate = unlocked ? 0 : framerate;
     #end
@@ -777,6 +765,63 @@ class Preferences
   {
     var save:Save = Save.instance;
     save.options.subtitles = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Stage shaders and camera filters.
+   * @default `true`
+   */
+  public static var shaders(get, set):Bool;
+
+  static function get_shaders():Bool
+  {
+    return Save?.instance?.options?.shaders ?? true;
+  }
+
+  static function set_shaders(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.shaders = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Hides background details and note effects.
+   * @default `false`
+   */
+  public static var lowQuality(get, set):Bool;
+
+  static function get_lowQuality():Bool
+  {
+    return Save?.instance?.options?.lowQuality ?? false;
+  }
+
+  static function set_lowQuality(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.lowQuality = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Sprite smoothing.
+   * @default `true`
+   */
+  public static var antialiasing(get, set):Bool;
+
+  static function get_antialiasing():Bool
+  {
+    return Save?.instance?.options?.antialiasing ?? true;
+  }
+
+  static function set_antialiasing(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.antialiasing = value;
     Save.system.flush();
     return value;
   }

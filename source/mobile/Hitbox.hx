@@ -95,8 +95,12 @@ class Hitbox extends FlxSpriteGroup
 		var laneWidth:Int = Std.int(Math.ceil(FlxG.width / TouchInput.LANES));
 		for (i in 0...lanes.length)
 		{
-			var bitmap:BitmapData = createLaneBitmap(ClientPrefs.data.hitboxStyle, laneWidth, FlxG.height, i);
+			var thumb:Bool = ControlScheme.isThumb();
+			var bitmap:BitmapData = thumb ? ControlScheme.laneBitmap(i) : createLaneBitmap(ClientPrefs.data.hitboxStyle, laneWidth, FlxG.height, i);
 			lanes[i].loadGraphic(bitmap, false, 0, 0, true);
+			lanes[i].scale.set(thumb ? 2 : 1, thumb ? 2 : 1);
+			lanes[i].updateHitbox();
+			lanes[i].x = thumb ? 0 : i * laneWidth;
 			var imageStyle:Bool = ClientPrefs.data.hitboxStyle == 'Image' && loadImage() != null;
 			lanes[i].color = imageStyle && !ClientPrefs.data.hitboxImageTint ? FlxColor.WHITE : laneColor(i);
 		}

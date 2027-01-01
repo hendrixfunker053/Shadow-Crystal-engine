@@ -192,6 +192,18 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       },
       Preferences.flashingLights
     );
+    createPrefItemCheckbox('Shaders', 'Used for some visual effects. Disable to save GPU and battery.', function(value:Bool):Void
+    {
+      Preferences.shaders = value;
+    }, Preferences.shaders);
+    createPrefItemCheckbox('Low Quality', 'Hides background details and note effects to improve performance.', function(value:Bool):Void
+    {
+      Preferences.lowQuality = value;
+    }, Preferences.lowQuality);
+    createPrefItemCheckbox('Antialiasing', 'Disable for sharper visuals and better performance.', function(value:Bool):Void
+    {
+      Preferences.antialiasing = value;
+    }, Preferences.antialiasing);
     createPrefItemCheckbox('Camera Zooms', 'When enabled, the camera bounces during songs.', function(value:Bool):Void
     {
       Preferences.zoomCamera = value;
@@ -290,8 +302,11 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       );
     }
     #end
+    #end
+
+    #if !web
     createPrefItemCheckbox(
-      'Unlocked Framerate',
+      'Unlimited FPS',
       'When enabled, the framerate is unlocked.\nIgnores the FPS cap. Warning: May cause instability!',
       function(value:Bool):Void
       {
@@ -309,7 +324,7 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
       null,
       Preferences.framerate,
       30,
-      500,
+      240,
       5,
       0
     );

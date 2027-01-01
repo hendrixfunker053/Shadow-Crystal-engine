@@ -98,7 +98,7 @@ class FunkinCamera extends FlxCamera
   {
     if (shader == null) shader = defaultShader;
 
-    return super.startQuadBatch(graphic, colored, hasColorOffsets, blend, smooth, shader, getBlendTarget(blendTarget, blend));
+    return super.startQuadBatch(graphic, colored, hasColorOffsets, blend, smooth && funkin.Preferences.antialiasing, shader, getBlendTarget(blendTarget, blend));
   }
 
   var _blendTargetCache:Null<Context3DBlendTarget> = null;
@@ -197,7 +197,7 @@ class FunkinCamera extends FlxCamera
   {
     if (shader == null) shader = defaultShader;
 
-    return super.startTrianglesBatch(graphic, smoothing, isColored, blend, hasColorOffsets, shader, getBlendTarget(blendTarget, blend));
+    return super.startTrianglesBatch(graphic, smoothing && funkin.Preferences.antialiasing, isColored, blend, hasColorOffsets, shader, getBlendTarget(blendTarget, blend));
   }
 
   override function clearDrawStack():Void

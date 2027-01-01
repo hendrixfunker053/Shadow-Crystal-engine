@@ -387,6 +387,7 @@ class TouchInput
 			}
 			return -1;
 		}
+		if (ControlScheme.isThumb()) return ControlScheme.laneAt(x, y);
 		var lane:Int = Std.int(x / (FlxG.width / LANES));
 		if (lane < 0) lane = 0;
 		if (lane >= LANES) lane = LANES - 1;
