@@ -20,6 +20,27 @@ copy(f'{HERE}/../java/ShadowSliceActivity.java', f'{main}/java/Hendrix/shadowsli
 
 copy(f'{HERE}/../java/LaunchActivity.java', f'{main}/java/Hendrix/shadowslice/fnf/LaunchActivity.java')
 
+# 1b. La actividad de Slice hereda de SU MainActivity (nunca de la de Shadow Crystal);
+# si Slice no genero ninguna, hereda directo del GameActivity renombrado de Lime
+PKG = 'Hendrix.shadowslice.fnf'
+base = 'org.haxe.vslice.lime.GameActivity'
+assert os.path.isfile(f'{main}/java/org/haxe/vslice/lime/GameActivity.java'), 'falta el GameActivity de Slice'
+for f in glob.glob(f'{S}/**/MainActivity.java', recursive=True):
+    code = open(f).read()
+    found = re.search(r'^\s*package\s+([\w.]+)\s*;', code, re.M)
+    if not found or 'org.haxe.vslice' not in code:
+        continue
+    pkg = found.group(1)
+    dst = f'{main}/java/{pkg.replace(".", "/")}/MainActivity.java'
+    copy(f, dst)
+    if open(dst).read() == code:  # si difiere, es la de Shadow Crystal
+        base = pkg + '.MainActivity'
+        break
+target = f'{main}/java/{PKG.replace(".", "/")}/ShadowSliceActivity.java'
+code = open(target).read().replace('extends MainActivity', 'extends ' + base, 1)
+open(target, 'w').write(code)
+print('ShadowSliceActivity hereda de', base)
+
 # 2. Librerias nativas, dentro de assets para no chocar
 libs = {os.path.basename(f): f for f in glob.glob(f'{S}/**/arm64-v8a/*.so', recursive=True) if '/build/' not in f[len(S):]}
 for need in ('liblime.so', 'libApplicationMain.so'):
