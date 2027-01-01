@@ -1516,7 +1516,16 @@ class ModMenuState extends MusicBeatState
   function openModsFolder():Void
   {
     #if android
-    DataFolderUtil.openDataFolder();
+    try
+    {
+      var open:Dynamic = lime.system.JNI.createStaticMethod('Hendrix/shadowslice/fnf/ShadowSliceActivity', 'openModsDir', '()V');
+      open();
+    }
+    catch (e)
+    {
+      // Slice compilado solo (sin el APK unido)
+      DataFolderUtil.openDataFolder();
+    }
     #elseif ios
     System.openURL('shareddocuments://');
     #elseif js

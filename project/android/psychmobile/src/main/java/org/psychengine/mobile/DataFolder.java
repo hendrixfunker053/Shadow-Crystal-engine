@@ -20,7 +20,12 @@ public class DataFolder
 
 	public static void open(final String folder)
 	{
-		final Activity activity = Extension.mainActivity;
+		open(Extension.mainActivity, folder);
+	}
+
+	/** Para actividades con otra clase Extension (Shadow Slice). */
+	public static void open(final Activity activity, final String folder)
+	{
 		if (activity == null) return;
 
 		activity.runOnUiThread(new Runnable()
@@ -37,16 +42,13 @@ public class DataFolder
 				Uri folderUri = DocumentsContract.buildDocumentUri(authority, target.getAbsolutePath());
 				Uri rootUri = DocumentsContract.buildRootUri(authority, DataProvider.ROOT_ID);
 
-				for (String manager : FILE_MANAGERS)
-					if (tryOpen(activity, folderUri, DocumentsContract.Document.MIME_TYPE_DIR, manager)) return;
-
-				// Respaldo: Media / External viven en el almacenamiento compartido, asi que el gestor de archivos
-				// del sistema puede abrirlos directamente con su proveedor (primary:<ruta relativa>).
+				// Media / External viven en el almacenamiento compartido: se abre primero la ruta real con el
+				// proveedor del sistema. Android bloquea Android/data y Android/obb, ahi se usa el proveedor propio.
 				try
 				{
 					String external = Environment.getExternalStorageDirectory().getAbsolutePath();
 					String path = target.getAbsolutePath();
-					if (path.startsWith(external + "/"))
+					if (path.startsWith(external + "/") && !path.startsWith(external + "/Android/data/") && !path.startsWith(external + "/Android/obb/"))
 					{
 						Uri sharedUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + path.substring(external.length() + 1));
 						for (String manager : FILE_MANAGERS)
@@ -54,6 +56,9 @@ public class DataFolder
 					}
 				}
 				catch (Exception e) {}
+
+				for (String manager : FILE_MANAGERS)
+					if (tryOpen(activity, folderUri, DocumentsContract.Document.MIME_TYPE_DIR, manager)) return;
 
 				for (String manager : FILE_MANAGERS)
 					if (tryOpen(activity, rootUri, "vnd.android.document/root", manager)) return;
@@ -67,7 +72,9 @@ public class DataFolder
 	{
 		Intent intent = new Intent(Intent.ACTION_VIEW);
 		intent.setDataAndType(uri, type);
-		intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+		// No se pueden conceder permisos sobre un proveedor ajeno: lanzaria SecurityException.
+		if ("com.android.externalstorage.documents".equals(uri.getAuthority())) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+		else intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
 		if (manager != null) intent.setPackage(manager);
 		try
 		{

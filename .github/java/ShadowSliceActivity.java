@@ -28,6 +28,13 @@ public class ShadowSliceActivity extends MainActivity
 		return dir.getAbsolutePath();
 	}
 
+	/** Se llama desde Haxe: abre mods-slice del Storage Type activo. */
+	public static void openModsDir()
+	{
+		getModsDir(); // la crea si falta
+		org.psychengine.mobile.DataFolder.open(Extension.mainActivity, "mods-slice");
+	}
+
 	/** Se llama desde Haxe: abre Shadow Crystal y cierra este proceso. */
 	public static void backToShadowCrystal()
 	{

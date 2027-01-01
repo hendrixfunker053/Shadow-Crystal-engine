@@ -21,7 +21,7 @@ class StorageUtil
 		cachedGameDir = null;
 		cachedType = null;
 	}
-	public static final FOLDERS:Array<String> = ['mods', 'crash', 'exports', 'screenshots'];
+	public static final FOLDERS:Array<String> = ['mods-slice', 'mods', 'crash', 'exports', 'screenshots'];
 
 	#if android
 	static inline final CLASS:String = 'org/psychengine/mobile/Storage';
@@ -207,7 +207,7 @@ class StorageUtil
 	{
 		if (fromDir == null || toDir == null || Path.addTrailingSlash(fromDir) == Path.addTrailingSlash(toDir)) return 0;
 		var count:Int = 0;
-		for (folder in ['mods', 'exports', 'screenshots'])
+		for (folder in ['mods', 'mods-slice', 'exports', 'screenshots'])
 		{
 			try
 			{

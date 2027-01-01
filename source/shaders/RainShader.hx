@@ -235,6 +235,8 @@ class RainShader extends FlxShader
 				p.y += mod(ix, 2.0) * 0.5 + (rand(vec2(ix)) - 0.5) * 0.3;
 				float iy = floor(p.y);
 				vec2 index = vec2(ix, iy);
+				// celda vacia: no se calcula la gota
+				if (rand(index) < mix(1.0, 0.1, intensity)) return 1.0;
 				// mod
 				p -= index;
 				// shift X
@@ -242,9 +244,7 @@ class RainShader extends FlxShader
 				// distance
 				vec2 a = abs(p - 0.5);
 				float res = max(a.x * 0.8, a.y * 0.5) - 0.1;
-				// decimate
-				bool empty = rand(index) < mix(1.0, 0.1, intensity);
-				return empty ? 1.0 : res;
+				return res;
 			}
 
 			float rippleHeight(vec2 p, vec2 pos, float age, float size, float modSize, float thickness) {
@@ -310,7 +310,12 @@ class RainShader extends FlxShader
 				vec3 add = vec3(0);
 				float rainSum = 0.0;
 
+				// En movil se omite la 4.a capa, la mas tenue
+				#ifdef GL_ES
+				const int numLayers = 3;
+				#else
 				const int numLayers = 4;
+				#endif
 				float scales[4];
 				scales[0] = 1.0;
 				scales[1] = 1.8;

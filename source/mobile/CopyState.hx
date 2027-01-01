@@ -6,7 +6,7 @@ import haxe.io.Bytes;
 import haxe.io.Path;
 import lime.utils.Assets as LimeAssets;
 import states.TitleState;
-import objects.loading.LoadingScreenVisuals;
+import objects.loading.FileCopyVisuals;
 import sys.thread.Mutex;
 import sys.thread.Thread;
 #if android
@@ -43,7 +43,7 @@ class CopyState extends FlxState
 	}
 	#end
 
-	var loadingVisuals:LoadingScreenVisuals;
+	var loadingVisuals:FileCopyVisuals;
 	var elapsedTime:Float = 0;
 	var verifying:Bool = false;
 	var lastProgressAt:Float = 0;
@@ -119,9 +119,8 @@ class CopyState extends FlxState
 
 		StorageUtil.ensureFolders();
 
-		// Reuse the exact visual component used between songs. Only the labels
-		// and progress value differ while Android extracts the packaged assets.
-		loadingVisuals = new LoadingScreenVisuals(true);
+		// Estilo del preloader de Shadow Slice mientras se extraen los assets.
+		loadingVisuals = new FileCopyVisuals();
 		add(loadingVisuals);
 		loadingVisuals.setDetails('PREPARING GAME FILES...', 'Checking installed assets');
 

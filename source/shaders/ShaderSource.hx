@@ -78,7 +78,7 @@ vec3 hsv2rgb(vec3 c)
 void main()
 {
 	vec4 color = flixel_texture2D(bitmap, openfl_TextureCoordv);
-	if (color.a <= 0.0)
+	if (color.a <= 0.0 || ((_hue == 0.0 || _hue == 1.0) && _sat == 1.0 && _val == 1.0))
 	{
 		gl_FragColor = color;
 		return;
@@ -109,6 +109,11 @@ uniform float _amount;
 
 void main()
 {
+	if (_amount <= 0.0)
+	{
+		gl_FragColor = flixel_texture2D(bitmap, openfl_TextureCoordv);
+		return;
+	}
 	vec2 px = vec2(_amount) / openfl_TextureSize;
 	vec4 sum = flixel_texture2D(bitmap, openfl_TextureCoordv) * 0.25;
 	sum += flixel_texture2D(bitmap, openfl_TextureCoordv + vec2(px.x, 0.0)) * 0.125;
