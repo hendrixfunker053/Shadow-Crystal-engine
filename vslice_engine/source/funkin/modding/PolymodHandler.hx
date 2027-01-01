@@ -51,14 +51,44 @@ class PolymodHandler
   /**
    * Where relative to the executable that mods are located.
    */
-  static final MOD_FOLDER:String =
+  static var MOD_FOLDER(get, never):String;
+  static var modFolderPath:Null<String> = null;
+
+  static function get_MOD_FOLDER():String
+  {
+    var path:Null<String> = modFolderPath;
+    if (path == null)
+    {
+      path =
     #if (REDIRECT_ASSETS_FOLDER && mac)
     '../../../../../../../example_mods'
     #elseif REDIRECT_ASSETS_FOLDER
     '../../../../example_mods'
     #else
-    'shadowSliceMods'
+    androidModFolder()
     #end;
+      modFolderPath = path;
+    }
+    return path;
+  }
+
+  static function androidModFolder():String
+  {
+    #if android
+    // En el APK unido: .ShadowCrystal/mods-slice
+    try
+    {
+      var getDir:Dynamic = lime.system.JNI.createStaticMethod('Hendrix/shadowslice/fnf/ShadowSliceActivity', 'getModsDir', '()Ljava/lang/String;');
+      var dir:Null<String> = getDir != null ? getDir() : null;
+      if (dir != null && dir.length > 0) return dir;
+    }
+    catch (e)
+    {
+      trace('No se pudo obtener mods-slice: ' + e);
+    }
+    #end
+    return 'shadowSliceMods';
+  }
 
   static final CORE_FOLDER:Null<String> =
     #if (REDIRECT_ASSETS_FOLDER && mac)

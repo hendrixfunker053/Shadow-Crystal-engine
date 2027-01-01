@@ -1,23 +1,14 @@
 package Hendrix.shadowslice.fnf;
 
 import android.app.Activity;
-import android.app.ActivityManager;
-import android.app.ApplicationExitInfo;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
-import android.os.Build;
-import android.widget.Toast;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import org.haxe.vslice.extension.Extension;
 
@@ -26,39 +17,15 @@ public class ShadowSliceActivity extends MainActivity
 {
 	private static final String DIR = "shadowslice_libs/arm64-v8a";
 
-	/** Diagnostico: si el arranque anterior murio, copia su registro al portapapeles. */
-	private void copyLastCrash()
+	/** Se llama desde Haxe: mods-slice, junto a la carpeta mods de Shadow Crystal. */
+	public static String getModsDir()
 	{
-		if (Build.VERSION.SDK_INT < 30) return;
-		try
-		{
-			ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-			for (ApplicationExitInfo info : am.getHistoricalProcessExitReasons(getPackageName(), 0, 20))
-			{
-				if (!info.getProcessName().endsWith(":shadowslice")) continue;
+		Activity activity = Extension.mainActivity;
+		if (activity == null) return "";
 
-				StringBuilder log = new StringBuilder("SHADOW SLICE salida: motivo=" + info.getReason()
-					+ " estado=" + info.getStatus() + " " + info.getDescription() + "\n");
-				String pid = String.valueOf(info.getPid());
-				java.lang.Process logcat = new ProcessBuilder("logcat", "-d", "-v", "brief", "--pid=" + pid).start();
-				try (BufferedReader reader = new BufferedReader(new InputStreamReader(logcat.getInputStream())))
-				{
-					String line;
-					while ((line = reader.readLine()) != null) log.append(line).append('\n');
-				}
-
-				// El final es lo que importa
-				String text = log.length() > 12000 ? log.substring(0, 300) + "\n...\n" + log.substring(log.length() - 11500) : log.toString();
-				ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-				clipboard.setPrimaryClip(ClipData.newPlainText("Shadow Slice", text));
-				Toast.makeText(this, "Registro del error copiado: pegalo en el chat", Toast.LENGTH_LONG).show();
-				return;
-			}
-		}
-		catch (Exception e)
-		{
-			Log.e("ShadowSlice", "No se pudo leer el registro", e);
-		}
+		File dir = new File(org.psychengine.mobile.Storage.getGameDir(activity), "mods-slice");
+		if (!dir.isDirectory() && !dir.mkdirs()) return "";
+		return dir.getAbsolutePath();
 	}
 
 	/** Se llama desde Haxe: abre Shadow Crystal y cierra este proceso. */
@@ -80,7 +47,6 @@ public class ShadowSliceActivity extends MainActivity
 	@Override
 	public void loadLibraries()
 	{
-		copyLastCrash(); // antes de cargar nada, por si vuelve a caerse
 		try
 		{
 			long stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
