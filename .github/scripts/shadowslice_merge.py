@@ -18,6 +18,8 @@ for root in [f'{S}/app/src/main/java'] + glob.glob(f'{S}/deps/*/src/main/java'):
         copy(f, os.path.join(main, 'java', os.path.relpath(f, root)))
 copy(f'{HERE}/../java/ShadowSliceActivity.java', f'{main}/java/Hendrix/shadowslice/fnf/ShadowSliceActivity.java')
 
+copy(f'{HERE}/../java/LaunchActivity.java', f'{main}/java/Hendrix/shadowslice/fnf/LaunchActivity.java')
+
 # 2. Librerias nativas, dentro de assets para no chocar
 libs = {os.path.basename(f): f for f in glob.glob(f'{S}/**/arm64-v8a/*.so', recursive=True) if '/build/' not in f[len(S):]}
 for need in ('liblime.so', 'libApplicationMain.so'):
@@ -70,6 +72,21 @@ activity = '''<activity android:name="Hendrix.shadowslice.fnf.ShadowSliceActivit
 	</application>'''
 if 'ShadowSliceActivity' not in m:
     m = m.replace('</application>', activity, 1)
+
+# El icono abre LaunchActivity, que decide que motor arrancar
+if 'LaunchActivity' not in m:
+    block = r'<intent-filter[^>]*>(?:(?!</intent-filter>).)*?android\.intent\.category\.LAUNCHER(?:(?!</intent-filter>).)*?</intent-filter>'
+    found = re.search(block, m, re.S)
+    assert found, 'no se encontro el intent-filter LAUNCHER de Shadow Crystal'
+    owner = m[m.rfind('<activity', 0, found.start()):found.start()]
+    extra_attrs = ' '.join(re.findall(r'android:(?:label|icon|roundIcon|banner)="[^"]*"', owner.split('>')[0]))
+    m = m[:found.start()] + m[found.end():]
+    m = m.replace('</application>', f'''<activity android:name="Hendrix.shadowslice.fnf.LaunchActivity" android:exported="true"
+			android:theme="@android:style/Theme.NoDisplay" {extra_attrs}>
+			{found.group(0)}
+		</activity>
+	</application>''', 1)
+
 open(f'{main}/AndroidManifest.xml', 'w').write(m)
 # 6. compileSdk: el mayor de los dos proyectos
 KEY = r'(ANDROID_BUILD_SDK_VERSION\s*=\s*)(\d+)'

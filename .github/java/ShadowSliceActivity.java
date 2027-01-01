@@ -38,10 +38,29 @@ public class ShadowSliceActivity extends MainActivity
 		{
 			Intent intent = activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
 			if (intent == null) return;
+			LaunchActivity.remember(activity, false);
 			intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
 			activity.startActivity(intent);
 			new Handler(Looper.getMainLooper()).postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 600);
 		});
+	}
+
+	private final Handler rememberHandler = new Handler(Looper.getMainLooper());
+	private final Runnable rememberSlice = () -> LaunchActivity.remember(this, true);
+
+	@Override
+	protected void onResume()
+	{
+		super.onResume();
+		// Solo se recuerda tras unos segundos funcionando, para no quedar atrapado si falla
+		rememberHandler.postDelayed(rememberSlice, 8000);
+	}
+
+	@Override
+	protected void onPause()
+	{
+		rememberHandler.removeCallbacks(rememberSlice);
+		super.onPause();
 	}
 
 	@Override
