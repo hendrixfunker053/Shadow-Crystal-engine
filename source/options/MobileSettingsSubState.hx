@@ -16,8 +16,8 @@ class MobileSettingsSubState extends BaseOptionsMenu
 		rpcTitle = 'Mobile Options Menu';
 
 		#if !desktop
-		var option:Option = new Option('Mobile Controls',
-			'Preview and customize the hitbox: style, colors and opacity.',
+		var option:Option = new Option('Control Schemes',
+			'Choose a control scheme and customize its style, colors and opacity.',
 			null,
 			BUTTON);
 		option.onChange = function()
@@ -27,12 +27,6 @@ class MobileSettingsSubState extends BaseOptionsMenu
 		};
 		addOption(option);
 
-		var option:Option = new Option('Hitbox Mode:',
-			'Control schemes from Shadow Slice. Arrows: tap the arrows, opponent notes are hidden.\nDouble Thumb: one set of controls for each thumb.',
-			'hitboxMode',
-			STRING,
-			mobile.ControlScheme.LIST);
-		addOption(option);
 		#end
 
 		// El cursor táctil se queda activo (incluso si alguien usa pantalla táctil en PC o en móviles/iOS)

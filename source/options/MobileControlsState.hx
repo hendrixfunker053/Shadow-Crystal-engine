@@ -165,10 +165,10 @@ class MobileControlsState extends MusicBeatState
 		settings = [
 			{section: 'HITBOX', name: '', description: ''},
 			{
-				name: 'Hitbox Mode',
-				description: 'Four Lanes: the screen is split into four lanes.\nArrows: tap the arrows at the bottom of the screen.',
+				name: 'Control Scheme',
+				description: 'Four Lanes, Arrows or Double Thumb\n(Triangle, Square, DPad).',
 				get: () -> ClientPrefs.data.hitboxMode,
-				change: (dir:Int) -> ClientPrefs.data.hitboxMode = cycle(['Four Lanes', 'Arrows'], ClientPrefs.data.hitboxMode, dir)
+				change: (dir:Int) -> ClientPrefs.data.hitboxMode = cycle(mobile.ControlScheme.LIST, ClientPrefs.data.hitboxMode, dir)
 			},
 			{
 				name: 'Style',

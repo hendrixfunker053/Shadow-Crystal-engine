@@ -54,7 +54,10 @@ class EditorTouchBar extends Sprite
 		var size:Float = FlxG.stage.stageHeight / 9;
 
 		// Evita que el toque atraviese la barra y haga clic en el editor
-		for (type in [MouseEvent.MOUSE_DOWN, MouseEvent.MOUSE_UP, TouchEvent.TOUCH_BEGIN, TouchEvent.TOUCH_END])
+		var blocked:Array<String> = [MouseEvent.MOUSE_DOWN, MouseEvent.MOUSE_UP];
+		blocked.push(TouchEvent.TOUCH_BEGIN);
+		blocked.push(TouchEvent.TOUCH_END);
+		for (type in blocked)
 			addEventListener(type, function(e:Event) e.stopPropagation());
 
 		addChild(keys);
