@@ -447,9 +447,17 @@ class MainMenuState extends MusicBeatState
       if (touch.justPressed && touch.overlaps(editorsButton, FlxG.camera)) tapped = true;
     if (!tapped) return;
 
-    persistentUpdate = false;
-    uiStateMachine.transition(Interacting);
-    openSubState(new ShadowEditorsMenu());
+    // El botón Editors abre el Quick Panel existente, que contiene los accesos
+    // a los editores. No se debe crear un submenú separado.
+    var quickPanel = QuickPanelState.instance;
+    if (quickPanel == null)
+    {
+      FlxG.log.warn('Editors button pressed, but Quick Panel is not initialized.');
+      return;
+    }
+
+    quickPanel.allowOpen = true;
+    quickPanel.openPanel();
   }
 
   function createMenuButtion(name:String, atlas:String, callback:Void->Void):Void
