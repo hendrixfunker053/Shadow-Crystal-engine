@@ -1069,7 +1069,7 @@ class Project extends HXProject
 
     // Should be true only on desktop builds.
     // Debug editors aren't built to work on web or mobile right now.
-    FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
+    FEATURE_DEBUG_MENU.apply(this, !isWeb()); // Shadow Crystal: tambien en movil, lo abre el boton Editors
     FEATURE_CHART_EDITOR.apply(this, !isWeb());
     FEATURE_CAMERA_EDITOR.apply(this, !isWeb());
     FEATURE_ASSET_EDITOR.apply(this, !isWeb());
