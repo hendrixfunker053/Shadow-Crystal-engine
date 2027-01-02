@@ -42,7 +42,7 @@ class QuickPanelState extends FlxGroup
 	var left:Bool = false;
 
 	/** @param left true para poner el panel en el borde izquierdo. */
-	public function new(left:Bool = false)
+	public function new(left:Bool = false, ?buttons:Array<QuickPanelButtonData>)
 	{
 		super();
 		this.left = left;
@@ -72,7 +72,7 @@ class QuickPanelState extends FlxGroup
 		DESCRIPTION_TEXT_Y = (DESCRIPTION_PANEL_Y + descriptionPanel.height / 2) - descriptionText.height / 2;
 		descriptionText.y = DESCRIPTION_TEXT_Y + DESCRIPTION_OFFSET;
 
-		panel = new QuickPanelGroup(this, left);
+		panel = new QuickPanelGroup(this, left, buttons);
 		add(panel);
 
 		wipeSprite = new FlxSprite(0, 0).makeGraphic(FlxG.width, FlxG.height, 0x00FFFFFF);

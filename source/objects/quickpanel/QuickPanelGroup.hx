@@ -219,11 +219,14 @@ class QuickPanelGroup extends FlxSpriteGroup
 		return list;
 	}
 
-	public function new(_state:QuickPanelState, _left:Bool = false)
+	var customButtons:Array<QuickPanelButtonData>;
+
+	public function new(_state:QuickPanelState, _left:Bool = false, ?_buttons:Array<QuickPanelButtonData>)
 	{
 		super();
 
 		quickPanelState = _state;
+		customButtons = _buttons;
 		left = _left;
 
 		// Relleno negro que tapa lo que queda detrás del panel
@@ -365,7 +368,7 @@ class QuickPanelGroup extends FlxSpriteGroup
 
 	function populateButtons():Void
 	{
-		for (index => data in buildButtonData())
+		for (index => data in (customButtons != null ? customButtons : buildButtonData()))
 		{
 			var button:QuickPanelButton = new QuickPanelButton(data);
 			button.panelGroup = this;
@@ -544,6 +547,14 @@ class QuickPanelGroup extends FlxSpriteGroup
 		disableButtons();
 
 		curState = OPENING;
+	}
+
+	/** Abre el panel desde fuera (p. ej. un botón táctil). */
+	public function open():Void
+	{
+		resetTabFade();
+		openPanel();
+		snd('open-tab-click');
 	}
 
 	function openPanel(instant:Bool = false):Void

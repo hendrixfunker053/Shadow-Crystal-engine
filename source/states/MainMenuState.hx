@@ -285,6 +285,23 @@ class MainMenuState extends MusicBeatState
 
 	#if mobile
 	var editorsButton:mobile.ImageButton;
+	var editorsPanel:QuickPanelState = null;
+
+	function openEditorsPanel():Void
+	{
+		var item = function(text:String, icon:String, go:Void->Void)
+			return {text: text, icon: icon, callback: go, disabled: false, description: 'Open: $text'};
+
+		editorsPanel = new QuickPanelState(false, [
+			item('Charts', 'freeplay', function() LoadingState.loadAndSwitchState(new states.editors.ChartingState(), false)),
+			item('Camera', 'options', function() LoadingState.loadAndSwitchState(new states.editors.CameraEditorState(), false)),
+			item('Character', 'mods', function() LoadingState.loadAndSwitchState(new states.editors.CharacterEditorState(objects.Character.DEFAULT_CHARACTER, false))),
+			item('Stage', 'online', function() LoadingState.loadAndSwitchState(new states.editors.StageEditorState())),
+			item('More', 'back', function() MusicBeatState.switchState(new MasterEditorMenu()))
+		]);
+		add(editorsPanel);
+		editorsPanel.panel.open();
+	}
 	#end
 
 	var timeNotMoving:Float = 0;
@@ -302,6 +319,20 @@ class MainMenuState extends MusicBeatState
 		scripts.call('onUpdate', [elapsed]);
 
 		var panelBusy:Bool = quickPanel != null && quickPanel.isBusy();
+		#if mobile
+		if (editorsPanel != null)
+		{
+			if (editorsPanel.isBusy())
+				panelBusy = true;
+			else
+			{
+				// Se cerró: se destruye para no dejar una segunda pestaña en pantalla
+				remove(editorsPanel, true);
+				editorsPanel.destroy();
+				editorsPanel = null;
+			}
+		}
+		#end
 		if (quickPanel != null)
 			quickPanel.panel.blocked = selectedSomethin;
 
@@ -495,8 +526,7 @@ class MainMenuState extends MusicBeatState
 
 			if (editorsButton.justTapped)
 			{
-				selectedSomethin = true;
-				MusicBeatState.switchState(new MasterEditorMenu());
+				openEditorsPanel();
 			}
 			#end
 
